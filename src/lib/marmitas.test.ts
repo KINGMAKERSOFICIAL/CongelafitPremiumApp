@@ -2,19 +2,30 @@ import { describe, expect, it } from 'vitest';
 import { RECIPES, getRecipe } from '../data';
 import { freezeRuleFor } from './freezer';
 import {
+  DECK_BATCH,
   DEFAULT_PEOPLE,
   MARMITA_CATS,
   MAX_PEOPLE,
+  MAX_PICKS,
   batchPlan,
   batchesFor,
   clampPeople,
+  deckAdd,
+  deckDecide,
+  deckDrop,
+  deckPick,
+  deckRevisitSkipped,
+  deckStart,
+  deckUndo,
   fillMarmitas,
   firstWeek,
   isMarmita,
   marmitaCandidates,
+  marmitaDeck,
   needsFirstWeek,
   suggestMarmitas,
   swapMarmita,
+  swipeVerdict,
 } from './marmitas';
 import { MAIN_MIN_KCAL, generateWeek, recipesIn, weekDays, weekRecipeCounts, type Plan } from './planner';
 
@@ -66,7 +77,11 @@ describe('marmitas: sugestão', () => {
   it('é repetível com a mesma semente e muda com outra', () => {
     const a = suggestMarmitas({ recipes: RECIPES, seed: 'x' }).map((r) => r.id);
     const b = suggestMarmitas({ recipes: RECIPES, seed: 'x' }).map((r) => r.id);
-    const seeds = ['y', 'z', 'w', 'k'].map((k) => suggestMarmitas({ recipes: RECIPES, seed: k }).map((r) => r.id).join());
+    const seeds = ['y', 'z', 'w', 'k'].map((k) =>
+      suggestMarmitas({ recipes: RECIPES, seed: k })
+        .map((r) => r.id)
+        .join(),
+    );
     expect(a).toEqual(b);
     expect(seeds.some((s) => s !== a.join())).toBe(true);
   });
@@ -80,7 +95,12 @@ describe('marmitas: sugestão', () => {
   it('troca por outra receita ainda não escolhida, de preferência da mesma categoria', () => {
     const picks = suggestMarmitas({ recipes: RECIPES, count: 3, seed: 'sw' });
     const cur = picks[0];
-    const swapped = swapMarmita(RECIPES, cur, picks.map((r) => r.id), 'novo');
+    const swapped = swapMarmita(
+      RECIPES,
+      cur,
+      picks.map((r) => r.id),
+      'novo',
+    );
     expect(swapped).toBeTruthy();
     expect(picks.some((r) => r.id === swapped!.id)).toBe(false);
     expect(isMarmita(swapped!)).toBe(true);
@@ -104,7 +124,8 @@ describe('marmitas: repetir pela semana', () => {
 
   it('almoço e jantar do mesmo dia saem diferentes quando há mais de uma receita', () => {
     const { plan } = fillMarmitas({}, { weekStart: W, picks, slots: ['almoco', 'jantar'] });
-    for (const d of weekDays(W)) expect(recipesIn(plan, d, 'almoco')[0]).not.toBe(recipesIn(plan, d, 'jantar')[0]);
+    for (const d of weekDays(W))
+      expect(recipesIn(plan, d, 'almoco')[0]).not.toBe(recipesIn(plan, d, 'jantar')[0]);
   });
 
   it('nunca troca o que a pessoa já planejou nem mexe em dias que passaram', () => {
@@ -184,7 +205,10 @@ describe('cardápio automático: só o que congela bem', () => {
 
   it('o prato principal do almoço nunca é uma base de poucas calorias', () => {
     for (const variation of [0, 1, 2, 3, 4, 5, 6, 7]) {
-      const { plan } = generateWeek({}, { ...base, goal: 'leve', variation, freezableOnly: variation % 2 === 0 });
+      const { plan } = generateWeek(
+        {},
+        { ...base, goal: 'leve', variation, freezableOnly: variation % 2 === 0 },
+      );
       for (const d of weekDays(W)) {
         const main = getRecipe(recipesIn(plan, d, 'almoco')[0] ?? '');
         if (main) {
@@ -211,5 +235,122 @@ describe('primeiro acesso guiado', () => {
     expect(needsFirstWeek({}, 0)).toBe(true);
     expect(needsFirstWeek({ [W]: { almoco: ['a'] } }, 0)).toBe(false);
     expect(needsFirstWeek({}, 2)).toBe(false);
+  });
+});
+
+describe('marmitas: baralho para deslizar', () => {
+  it('só mostra marmitas, sem repetir, e respeita o limite e as exclusões', () => {
+    const deck = marmitaDeck({ recipes: RECIPES, seed: 'a' });
+    expect(deck).toHaveLength(DECK_BATCH);
+    expect(new Set(deck.map((r) => r.id)).size).toBe(deck.length);
+    expect(deck.every(isMarmita)).toBe(true);
+
+    const some = deck.slice(0, 5).map((r) => r.id);
+    const without = marmitaDeck({ recipes: RECIPES, seed: 'a', exclude: some, limit: 10 });
+    expect(without).toHaveLength(10);
+    expect(without.some((r) => some.includes(r.id))).toBe(false);
+    expect(marmitaDeck({ recipes: RECIPES, limit: 0 })).toEqual([]);
+    expect(marmitaDeck({ recipes: [], seed: 'a' })).toEqual([]);
+  });
+
+  it('é igual para a mesma semente e muda com outra', () => {
+    const ids = (seed: string) => marmitaDeck({ recipes: RECIPES, seed }).map((r) => r.id);
+    expect(ids('x')).toEqual(ids('x'));
+    expect(ids('x')).not.toEqual(ids('y'));
+  });
+
+  it('não põe duas receitas da mesma categoria em seguida enquanto há outra categoria', () => {
+    for (const seed of ['1', '2', '3']) {
+      const deck = marmitaDeck({ recipes: RECIPES, seed, limit: 30 });
+      for (let i = 1; i < deck.length; i++) expect(deck[i].cat).not.toBe(deck[i - 1].cat);
+    }
+  });
+
+  it('as favoritas saem primeiro dentro da sua categoria', () => {
+    const pool = marmitaCandidates(RECIPES);
+    const fav = pool.filter((r) => r.cat === 'aves').slice(0, 1);
+    expect(fav).toHaveLength(1);
+    for (const seed of ['1', '2', '3']) {
+      const deck = marmitaDeck({ recipes: RECIPES, seed, favorites: [fav[0].id], limit: 400 });
+      const firstAves = deck.find((r) => r.cat === 'aves');
+      expect(firstAves?.id).toBe(fav[0].id);
+    }
+  });
+
+  it('entende arrastos: passou de um terço ou foi rápido vale; o resto volta', () => {
+    expect(swipeVerdict(120, 0.1, 300)).toBe('quero');
+    expect(swipeVerdict(-120, -0.1, 300)).toBe('pular');
+    expect(swipeVerdict(40, 0.1, 300)).toBe('volta');
+    expect(swipeVerdict(-40, 0, 300)).toBe('volta');
+    expect(swipeVerdict(45, 0.9, 300)).toBe('quero');
+    expect(swipeVerdict(-45, -0.9, 300)).toBe('pular');
+    expect(swipeVerdict(10, 2, 300)).toBe('volta');
+    expect(swipeVerdict(0, 5, 300)).toBe('volta');
+    expect(swipeVerdict(Number.NaN, 1, 300)).toBe('volta');
+    expect(swipeVerdict(200, 0, 0)).toBe('quero');
+  });
+
+  it('quero guarda, pular descarta e desfazer devolve o cartão ao topo', () => {
+    let s = deckStart(['a', 'b', 'c', 'd']);
+    s = deckDecide(s, 'quero');
+    s = deckDecide(s, 'pular');
+    expect(s.picks).toEqual(['a']);
+    expect(s.queue).toEqual(['c', 'd']);
+
+    s = deckUndo(s);
+    expect(s.queue).toEqual(['b', 'c', 'd']);
+    expect(s.picks).toEqual(['a']);
+    s = deckUndo(s);
+    expect(s.picks).toEqual([]);
+    expect(s.queue).toEqual(['a', 'b', 'c', 'd']);
+    expect(deckUndo(s)).toBe(s);
+  });
+
+  it('não passa do máximo de escolhidas e não quebra com o baralho vazio', () => {
+    const ids = Array.from({ length: MAX_PICKS + 2 }, (_, i) => `r${i}`);
+    let s = deckStart(ids);
+    for (let i = 0; i < MAX_PICKS; i++) s = deckDecide(s, 'quero');
+    expect(s.picks).toHaveLength(MAX_PICKS);
+    expect(deckDecide(s, 'quero')).toBe(s);
+    expect(deckDecide(s, 'pular').queue).toHaveLength(1);
+    expect(deckDecide(deckStart([]), 'quero').picks).toEqual([]);
+  });
+
+  it('tirar uma escolhida devolve o cartão para o topo; novos cartões não repetem os vistos', () => {
+    let s = deckStart(['a', 'b', 'c']);
+    s = deckDecide(deckDecide(s, 'quero'), 'quero');
+    s = deckDrop(s, 'a');
+    expect(s.picks).toEqual(['b']);
+    expect(s.queue).toEqual(['a', 'c']);
+    expect(deckDrop(s, 'zzz')).toBe(s);
+
+    s = deckDecide(s, 'pular'); // pula "a"
+    const more = deckAdd(s, ['a', 'b', 'c', 'x', 'y']);
+    expect(more.queue).toEqual(['c', 'x', 'y']);
+    expect(deckAdd(more, ['x'])).toBe(more);
+  });
+
+  it('rever as puladas põe só as puladas de volta, no fim', () => {
+    let s = deckStart(['a', 'b', 'c']);
+    s = deckDecide(s, 'pular');
+    s = deckDecide(s, 'quero');
+    s = deckRevisitSkipped(s);
+    expect(s.queue).toEqual(['c', 'a']);
+    expect(s.picks).toEqual(['b']);
+    expect(deckRevisitSkipped(deckStart(['a']))).toEqual(deckStart(['a']));
+  });
+
+  it('escolher de fora do baralho respeita o limite e pode ser desfeito', () => {
+    let s = deckStart(['a', 'b', 'c']);
+    s = deckPick(s, 'b');
+    expect(s.picks).toEqual(['b']);
+    expect(s.queue).toEqual(['a', 'c']);
+    expect(deckPick(s, 'b')).toBe(s);
+    expect(deckPick(s, 'zzz').picks).toEqual(['b', 'zzz']);
+    expect(deckUndo(s).picks).toEqual([]);
+
+    let full = deckStart([]);
+    for (let i = 0; i < MAX_PICKS; i++) full = deckPick(full, `r${i}`);
+    expect(deckPick(full, 'outra')).toBe(full);
   });
 });

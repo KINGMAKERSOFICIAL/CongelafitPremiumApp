@@ -4189,3 +4189,327 @@ body.cf-veil .veil {
   font-size: 12px;
   line-height: 1.35;
 }
+
+/* ═════════ marmitas: deslizar para escolher ═════════ */
+.deck-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+}
+.deck-count {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.deck-count b {
+  font-size: 20px;
+  color: var(--ink);
+}
+.deck {
+  outline: none;
+}
+.deck:focus-visible .deck-stack {
+  outline: 3px solid var(--blue);
+  outline-offset: 4px;
+  border-radius: 24px;
+}
+.deck-stack {
+  position: relative;
+  height: clamp(220px, calc(min(88vh, 720px) - 383px), 440px);
+  max-width: 420px;
+  margin: 0 auto;
+}
+.deck-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: var(--shadow);
+}
+.deck-card.top {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+}
+.deck-card.top.drag {
+  cursor: grabbing;
+}
+.deck-card.next {
+  transform: scale(0.95) translateY(12px);
+  opacity: 0.9;
+}
+.deck-photo {
+  flex: 1 1 auto;
+  min-height: 0;
+  background: var(--ice2);
+}
+.deck-photo img,
+.deck-photo .thumb-empty {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.deck-info {
+  display: grid;
+  gap: 2px;
+  padding: 12px 16px 14px;
+}
+.deck-cat {
+  font: 700 12px/1 var(--label);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--green-deep);
+}
+.deck-info h3 {
+  margin: 3px 0 2px;
+  font-size: 19px;
+  line-height: 1.2;
+}
+.deck-info p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+.deck-info .deck-freeze {
+  color: var(--green-deep);
+  font-weight: 600;
+}
+.deck-stamp {
+  position: absolute;
+  top: 16px;
+  padding: 6px 14px;
+  border: 3px solid;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  font: 800 22px/1 var(--head);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+.deck-stamp.yes {
+  left: 16px;
+  color: var(--green-deep);
+  transform: rotate(-8deg);
+}
+.deck-stamp.no {
+  right: 16px;
+  color: #a3302a;
+  transform: rotate(8deg);
+}
+.deck-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin: 14px 0 4px;
+}
+.deck-btn {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 13px/1 var(--body);
+  cursor: pointer;
+}
+.deck-btn .ring {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 2px solid;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: var(--shadow);
+  transition: transform 0.12s ease;
+}
+.deck-btn.no .ring {
+  color: #a3302a;
+  border-color: #e8c4c1;
+}
+.deck-btn.yes .ring {
+  color: #fff;
+  background: var(--green);
+  border-color: var(--green);
+}
+.deck-btn:active:not(:disabled) .ring {
+  transform: scale(0.93);
+}
+.deck-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.deck-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.deck-hint {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.deck-empty {
+  padding: 28px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: center;
+}
+.deck-empty p {
+  margin: 0 0 12px;
+}
+.deck-empty .marmita-actions {
+  justify-content: center;
+  margin-bottom: 0;
+}
+.deck-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  min-height: 105px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px -18px 0;
+  padding: 12px 18px;
+  background: #fff;
+  border-top: 1px solid var(--line);
+}
+.start .deck-foot {
+  bottom: calc(var(--tab-h) + env(safe-area-inset-bottom));
+  margin-left: -16px;
+  margin-right: -16px;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+@media (min-width: 860px) {
+  .start .deck-foot {
+    bottom: 0;
+  }
+}
+.deck-foot-info {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.deck-foot .btn {
+  flex: none;
+}
+.deck-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deck-picks button {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.deck-picks img,
+.deck-picks .thumb-empty {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--green);
+  border-radius: 50%;
+  object-fit: cover;
+}
+.deck-picks .x {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+}
+.deck-cook {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.deck-cook.empty {
+  font-weight: 400;
+  color: var(--muted);
+}
+.marmitas {
+  position: relative;
+}
+.start .deck-stack {
+  height: clamp(200px, calc(100svh - 612px), 340px);
+}
+.start .deck-buttons {
+  margin: 10px 0 10px;
+}
+.start .deck-btn .ring {
+  width: 56px;
+  height: 56px;
+}
+.start .deck-foot {
+  min-height: 0;
+}
+/* o cartão corta o conteúdo (overflow hidden) e isso impedia o rodapé de grudar na tela */
+.start .pad-card:has(.deck-stage) {
+  overflow: visible;
+}
+@media (max-width: 719px) {
+  .start .page-head {
+    margin-bottom: 10px;
+  }
+  .start .page-head h1 {
+    font-size: 23px;
+    line-height: 1.15;
+  }
+  .start .page-head p:last-child {
+    margin-top: 2px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 719px) {
+  .start-steps {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .start-steps li {
+    position: relative;
+    flex: none;
+    padding: 8px;
+  }
+  .start-steps li.now {
+    flex: 1;
+    min-width: 0;
+  }
+  .start-steps li:not(.now) .t {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
