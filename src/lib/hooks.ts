@@ -3,6 +3,7 @@ import { allIngredients, getRecipe } from '../data';
 import { todayISO } from './dates';
 import { FREEZER_KEY, cleanFreezer, type FreezerItem } from './freezer';
 import { PLAN_KEY, cleanPlan, type Plan } from './planner';
+import { clampPeople } from './marmitas';
 import { aggregate } from './shopping';
 import { useStored } from './store';
 
@@ -37,6 +38,18 @@ export function usePlan() {
   const plan = useMemo(() => cleanPlan(raw), [raw]);
   const set = (fn: (cur: Plan) => Plan) => update((cur) => fn(cleanPlan(cur)));
   return { plan, set };
+}
+
+/** Preferências da pessoa (ficam no aparelho e na cópia da conta, como o resto). */
+const EMPTY_PREFS: Record<string, unknown> = {};
+
+/** Quantas pessoas comem: define quantas porções e quantas vezes cozinhar cada receita. */
+export function usePeople(): [number, (n: number) => void] {
+  const [raw, update] = useStored<Record<string, unknown>>('prefs', EMPTY_PREFS);
+  const people = clampPeople(raw && typeof raw === 'object' ? raw.people : undefined);
+  const setPeople = (n: number) =>
+    update((cur) => ({ ...(cur && typeof cur === 'object' ? cur : {}), people: clampPeople(n) }));
+  return [people, setPeople];
 }
 
 export interface ShopRecipe {

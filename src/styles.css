@@ -3555,3 +3555,157 @@ body.cf-veil .veil {
     display: none !important;
   }
 }
+
+/* ═════════ Marmitas da semana, "quanto cozinhar" e quantas pessoas ═════════ */
+.field .label {
+  font-weight: 700;
+  font-size: 14px;
+}
+.check-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 14px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--ice);
+  cursor: pointer;
+}
+.check-line input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: var(--green);
+}
+.check-line b,
+.check-line small {
+  display: block;
+}
+.check-line small {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.people-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.people-step output {
+  min-width: 92px;
+  text-align: center;
+  font-size: 15px;
+}
+.people-step .icon-btn:disabled {
+  opacity: 0.35;
+}
+.marmita-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.marmita-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+.marmita-pic img,
+.marmita-pic .thumb-empty {
+  display: block;
+  width: 64px;
+  height: 42px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+.marmita-list .t {
+  flex: 1;
+  min-width: 0;
+}
+.marmita-list .t b,
+.marmita-list .t small {
+  display: block;
+}
+.marmita-list .t b {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.marmita-list .t small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.marmita-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.marmita-fields {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.marmita-summary {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--leaf);
+  color: var(--ink);
+}
+.marmita-summary p {
+  margin: 0 0 8px;
+}
+.marmita-summary p:last-child {
+  margin: 0;
+}
+.marmita-summary ul,
+.batch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.marmita-summary li,
+.batch-list li {
+  display: grid;
+  gap: 1px;
+  font-size: 14px;
+}
+.marmita-summary li span:last-child,
+.batch-list li span:last-child {
+  color: var(--muted);
+}
+.batch-list a {
+  color: var(--ink);
+  font-weight: 600;
+}
+.batch-card {
+  margin: 0 0 16px;
+  padding: 14px 16px;
+}
+.batch-card p {
+  margin: 0 0 8px;
+}
+.batch-card p:last-child,
+.batch-card .batch-list:last-child {
+  margin-bottom: 0;
+}
+.batch-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.batch-head h2 {
+  margin: 0;
+  font-size: 17px;
+}

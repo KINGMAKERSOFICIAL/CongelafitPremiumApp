@@ -16,7 +16,8 @@ export type UserActivityType =
   | 'guide_view'
   | 'product_click'
   | 'referral_share'
-  | 'app_install';
+  | 'app_install'
+  | 'week_built';
 
 export const ALLOWED_ACTIVITY_TYPES: ReadonlySet<UserActivityType> = new Set([
   'login',
@@ -31,6 +32,7 @@ export const ALLOWED_ACTIVITY_TYPES: ReadonlySet<UserActivityType> = new Set([
   'product_click',
   'referral_share',
   'app_install',
+  'week_built',
 ]);
 
 export const ACTIVITY_LABELS: Record<UserActivityType, string> = {
@@ -46,6 +48,7 @@ export const ACTIVITY_LABELS: Record<UserActivityType, string> = {
   product_click: 'Clicou em item recomendado',
   referral_share: 'Indicou o CongelaFit',
   app_install: 'Instalou o aplicativo',
+  week_built: 'Montou a semana (marmitas ou cardápio)',
 };
 
 const ALLOWED_DATA_KEY_RE = /^(fav|fz|plan|shop\.[a-z]+|ing:[\w-]+|step:[\w-]+|prefs)$/;

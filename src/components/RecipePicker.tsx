@@ -12,20 +12,34 @@ export function RecipePicker({
   title = 'Escolher receita',
   onClose,
   onPick,
+  filter,
+  note,
 }: {
   open: boolean;
   title?: string;
   onClose: () => void;
   onPick: (r: Recipe) => void;
+  /** Mostra só as receitas que passam neste teste (ex.: as que congelam bem). */
+  filter?: (r: Recipe) => boolean;
+  /** Frase curta sob o título, explicando o filtro. */
+  note?: string;
 }) {
   return (
     <Sheet open={open} onClose={onClose} title={title} wide>
-      <PickerBody onPick={onPick} />
+      <PickerBody onPick={onPick} filter={filter} note={note} />
     </Sheet>
   );
 }
 
-function PickerBody({ onPick }: { onPick: (r: Recipe) => void }) {
+function PickerBody({
+  onPick,
+  filter,
+  note,
+}: {
+  onPick: (r: Recipe) => void;
+  filter?: (r: Recipe) => boolean;
+  note?: string;
+}) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [onlyFav, setOnlyFav] = useState(false);
@@ -33,13 +47,15 @@ function PickerBody({ onPick }: { onPick: (r: Recipe) => void }) {
 
   const results = useMemo(() => {
     let list = q.trim() ? search(q) : RECIPES;
+    if (filter) list = list.filter(filter);
     if (cat) list = list.filter((r) => r.cat === cat);
     if (onlyFav) list = list.filter((r) => fav.list.includes(r.id));
     return list;
-  }, [q, cat, onlyFav, fav.list]);
+  }, [q, cat, onlyFav, fav.list, filter]);
 
   return (
     <div className="picker">
+      {note && <p className="small">{note}</p>}
       <div className="searchbox">
         <Icon name="search" size={20} />
         <input
