@@ -35,9 +35,13 @@ export function Start() {
 
       <ol className="start-steps" aria-label="Passos">
         {STEPS.map((t, i) => (
-          <li key={t} className={i + 1 < step ? 'done' : i + 1 === step ? 'now' : ''} aria-current={i + 1 === step ? 'step' : undefined}>
+          <li
+            key={t}
+            className={i + 1 < step ? 'done' : i + 1 === step ? 'now' : ''}
+            aria-current={i + 1 === step ? 'step' : undefined}
+          >
             <span className="n">{i + 1 < step ? <Icon name="check" size={14} /> : i + 1}</span>
-            {t}
+            <span className="t">{t}</span>
           </li>
         ))}
       </ol>
@@ -85,9 +89,9 @@ function Done({ built }: { built: BuiltResult }) {
         <Icon name="check" size={22} /> Semana montada!
       </h2>
       <p>
-        {built.meals} {built.meals === 1 ? 'refeição planejada' : 'refeições planejadas'} com{' '}
-        {built.recipes} {built.recipes === 1 ? 'receita' : 'receitas'} e uma lista de compras só, com{' '}
-        {lines} {lines === 1 ? 'item' : 'itens'}. Agora é só levar para o mercado.
+        {built.meals} {built.meals === 1 ? 'refeição planejada' : 'refeições planejadas'} com {built.recipes}{' '}
+        {built.recipes === 1 ? 'receita' : 'receitas'} e uma lista de compras só, com {lines}{' '}
+        {lines === 1 ? 'item' : 'itens'}. Agora é só levar para o mercado.
       </p>
       <div className="start-actions">
         <button
