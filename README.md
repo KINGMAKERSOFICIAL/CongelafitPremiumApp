@@ -1,6 +1,6 @@
 # CongelaFit Premium
 
-App web (PWA) para organizar marmitas congeladas: **Meu Freezer** com validade, **Planner** da semana, **Lista de compras** automática e **506 receitas** (396 low carb, 19 de café da manhã para congelar, 30 de almoço para congelar, 16 lanches para congelar, 22 lanches para levar no trabalho, 18 doces saudáveis e 5 marinadas rápidas) com foto, calorias e modo de preparo. Funciona offline e pode ser instalado na tela inicial do celular.
+App web (PWA) para organizar marmitas congeladas: **Meu Freezer** com validade, **Planner** da semana, **Lista de compras** automática e **506 receitas** (396 low carb, 19 de café da manhã para congelar, 30 de almoço para congelar, 16 lanches para congelar, 22 lanches para levar no trabalho, 18 doces saudáveis e 5 marinadas rápidas) com foto, calorias e modo de preparo. Pode ser instalado na tela inicial do celular. Precisa de internet para entrar: o login e o catálogo de receitas vêm do servidor (se a conexão cair, o app avisa e tenta de novo, sem deslogar).
 
 Site: [www.congelafit.com.br](https://www.congelafit.com.br)
 
@@ -22,6 +22,29 @@ Site: [www.congelafit.com.br](https://www.congelafit.com.br)
 - Integração com a Kiwify (webhook de compra) e com banco de dados (Supabase).
 
 Todos os dados do usuário ficam **só no aparelho** (`localStorage`). Para trocar de celular, use **Mais → Backup**.
+
+## Marmitas, ativação e e-mails (dez/2026)
+
+Vale para **todos os perfis** (admin e membros); só o painel de e-mails e a métrica de ativação ficam no Admin.
+
+- **Marmitas da semana** (`src/lib/marmitas.ts`, `MarmitasSheet.tsx`): a pessoa escolhe 1 a 5 pratos que congelam bem, o app repete cada um pelos almoços e jantares, calcula **quantas vezes cozinhar** (`batchesFor`, com "quantas pessoas comem", padrão 2) e manda **uma lista de compras só**. "Montar cardápio" tem a caixa "Só receitas que congelam bem" (ligada por padrão).
+- **Primeiro acesso guiado** (`/comecar`, `Start.tsx`) e card "Comece por aqui" na Home até a primeira semana existir. O Admin mostra a **ativação**: quem montou a primeira semana e quantos em até 7 dias (`server/activation.ts`).
+- **Home enxuta**: um "Agora" com a ação que mais ajuda, **Sua semana** (cardápio, compras e freezer), sequência de semanas e 4 conquistas, tudo calculado em `src/lib/progress.ts` a partir dos dados que a pessoa já guarda.
+- **Lista de compras**: abobrinha, alface, parmesão, frango/peito/filé e "legumes" que apareciam duplicados viram uma linha (`ALIASES` em `shopping.ts`); coxa, sobrecoxa e frango moído continuam separados.
+- **Estabilidade**: tela de erro por rota (`ErrorBoundary`), aviso de "sem internet", sincronização ao voltar a conexão e tela "Sem conexão" na abertura (não vira login). Servidor com compressão e logo leve.
+- **Fila de e-mails** (Admin → Kiwify/E-mail): até **90 por dia** (padrão; teto 500), janela 8h–20h, espalhado, com pausa, 3 tentativas e cota por dia de Brasília (`server/emailQueue.ts`). **Ativação automática** (dia 1, 3 e 6) vem **desligada**; só liga no painel. Os e-mails de aviso e ativação têm **link de descadastro** assinado (`server/unsubscribe.ts`, rota pública `/email/descadastrar`) e cabeçalho `List-Unsubscribe`. Sem Resend/SMTP configurado a fila fica parada e nada é enviado.
+- Variáveis: `EMAIL_QUEUE_DISABLED=true` desliga o ciclo de envio (útil em testes).
+
+## Assistente "Pergunte ao CongelaFit" e IA configurável (dez/2026)
+
+Vale para **todos os perfis**: assim que o Admin liga e configura uma IA, membros e admin veem o atalho **Perguntar** na Home e o item no menu **Mais** (`/assistente`). Desligado, ninguém vê nada.
+
+- **Admin → Inteligência artificial**: liga/desliga o assistente, escolhe a IA (**Gemini, OpenAI, Anthropic** ou qualquer **compatível com OpenAI**: OpenRouter, Groq, DeepSeek…), cola a chave, define o modelo, limites por dia e tem o botão **Testar conexão**. Os nomes de modelo mudam com o tempo, então o modelo é um campo editável (Gemini vem com `gemini-3.5-flash-lite` como sugestão).
+- **A chave fica só no servidor**, criptografada (mesmo mecanismo do segredo da Kiwify/Resend). A tela só recebe "tem chave" e os 4 últimos caracteres; a chave vai ao provedor em cabeçalho, nunca no endereço. Também pode vir de variável de ambiente (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_COMPATIBLE_API_KEY`), que tem prioridade.
+- **Controle de custo**: perguntas por pessoa por dia (padrão 20) e total por dia (padrão 500), contadas pelo dia de Brasília. Se a IA falhar, a pergunta é devolvida ao limite. Mais um limite de 8 perguntas por minuto por pessoa.
+- **Privacidade**: o aparelho monta um resumo curto (freezer, cardápio da semana e receitas citadas na pergunta: nome, kcal e como congelar, **sem o passo a passo**) e envia junto da pergunta. E-mail e dados da conta não vão. O servidor **não guarda perguntas nem respostas**, só o contador do dia. No plano gratuito do Gemini o Google pode usar o conteúdo para melhorar produtos; para uso com clientes, ative o faturamento no AI Studio.
+- Endereço da IA "compatível" aceita só `https://` de site público (sem localhost, IP ou rede interna), porque quem chama é o servidor.
+- Código: `server/ai.ts` (provedores, chave, cota), `server/assistant.ts` (regras da conversa e instruções da IA), rotas `GET/PUT /api/admin/ai`, `POST /api/admin/ai/test`, `GET /api/assistant/status`, `POST /api/assistant/ask`; no app `src/lib/assistantContext.ts`, `src/screens/Assistant.tsx` e `src/screens/AdminAi.tsx`.
 
 ## Validade no freezer: estimativas a validar
 

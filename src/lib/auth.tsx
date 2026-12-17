@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { clearCatalogBook, loadCatalogFromServer } from '../data';
-import { apiFetch, setAuthToken, setUnauthorizedHandler } from './api';
+import { ApiError, apiFetch, setAuthToken, setUnauthorizedHandler } from './api';
 import { setOfficialSiteUrl } from './invite';
 import { clearRecipeImageOverrides, loadRecipeImageOverrides } from './recipeImages';
 import { flushUserStoreSync, hydrateUserStoreFromServer, resetLocalStoreOnLogout } from './store';
@@ -34,6 +34,8 @@ interface AuthContextValue {
   config: AppPublicConfig;
   authNotice: string;
   loading: boolean;
+  /** O servidor não respondeu (sem internet ou fora do ar): não é o mesmo que estar deslogado. */
+  connectionError: boolean;
   login: (email: string, password: string) => Promise<void>;
   firstAccess: (email: string, password: string, name?: string) => Promise<void>;
   forgotPassword: (email: string) => Promise<{ ok: boolean; message: string; emailConfigured: boolean }>;
@@ -57,12 +59,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppPublicConfig>(DEFAULT_CONFIG);
   const [authNotice, setAuthNotice] = useState('');
   const [loading, setLoading] = useState(true);
+  const [connectionError, setConnectionError] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
       const data = await apiFetch<{ user: MemberUser | null; authNotice?: string; config: AppPublicConfig }>(
         '/api/auth/me',
       );
+      setConnectionError(false);
       const nextCfg = { ...DEFAULT_CONFIG, ...(data.config ?? {}) };
       setOfficialSiteUrl(nextCfg.officialSiteUrl);
       setConfig(nextCfg);
@@ -78,13 +82,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearCatalogBook();
         clearRecipeImageOverrides();
       }
-    } catch {
-      setUser(null);
-      clearCatalogBook();
+    } catch (err) {
+      // Sem internet ou servidor fora do ar: não desloga nem apaga nada, só avisa e deixa tentar de novo.
+      if (!(err instanceof ApiError) || err.status >= 500) {
+        setConnectionError(true);
+      } else {
+        setUser(null);
+        clearCatalogBook();
+      }
     } finally {
       setLoading(false);
     }
   }, []);
+
+  // Voltou a internet: tenta de novo sozinho.
+  useEffect(() => {
+    if (!connectionError) return;
+    const retry = () => void refresh();
+    window.addEventListener('online', retry);
+    return () => window.removeEventListener('online', retry);
+  }, [connectionError, refresh]);
 
   useEffect(() => {
     setUnauthorizedHandler((code, msg) => {
@@ -177,6 +194,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         config,
         authNotice,
         loading,
+        connectionError,
         login,
         firstAccess,
         forgotPassword,

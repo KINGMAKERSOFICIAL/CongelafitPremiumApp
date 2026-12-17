@@ -3,6 +3,7 @@
  * O plano é um mapa "dia → refeição → receitas" guardado no aparelho.
  */
 import { addDays, isISO } from './dates';
+import { freezeRuleFor } from './freezer';
 import type { Recipe } from '../types';
 
 export const PLAN_KEY = 'plan';
@@ -143,7 +144,7 @@ const LIGHT_KCAL: Record<Role, number> = {
   jantar: 280,
 };
 
-function mulberry32(seed: number) {
+export function mulberry32(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -154,7 +155,7 @@ function mulberry32(seed: number) {
   };
 }
 
-function hash(s: string): number {
+export function hash(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
@@ -172,6 +173,19 @@ export interface GenerateOptions {
   fromDate?: string;
   /** Muda a sorte: mesmo número = mesmo cardápio. */
   variation?: number;
+  /** Só receitas que a regra do freezer marca como "congela bem" (veredito `ok`). */
+  freezableOnly?: boolean;
+}
+
+/** Abaixo disto (kcal por porção) a receita é base ou acompanhamento, não prato principal. */
+export const MAIN_MIN_KCAL = 120;
+
+/** Massas e bases de pizza são ingrediente de outro prato, não refeição. */
+const BASE_TITLE = /^massa\s+de\b/i;
+
+/** A receita serve como prato principal do almoço (tem calorias de refeição e não é só uma base)? */
+export function isMealMain(r: Pick<Recipe, 'kcal' | 'title'>): boolean {
+  return r.kcal >= MAIN_MIN_KCAL && !BASE_TITLE.test(r.title);
 }
 
 export interface Generated {
@@ -194,6 +208,8 @@ export function generateWeek(plan: Plan, o: GenerateOptions): Generated {
   const fits = (r: Recipe, role: Role, strict: boolean): boolean => {
     if (used.has(r.id)) return false;
     if (role !== 'lanche' && role !== 'cafe' && r.basis !== 'porção') return false;
+    if (o.freezableOnly && freezeRuleFor(r).verdict !== 'ok') return false;
+    if (role === 'principal' && !isMealMain(r)) return false;
     if (!strict) return true;
     if (o.goal === 'leve' && r.kcal > LIGHT_KCAL[role]) return false;
     if (o.goal === 'rapido' && (r.timeMin === null || r.timeMin > 30)) return false;

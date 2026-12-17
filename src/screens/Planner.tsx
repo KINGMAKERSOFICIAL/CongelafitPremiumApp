@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { MarmitasSheet } from '../components/MarmitasSheet';
+import { PeopleStepper } from '../components/PeopleStepper';
 import { imgUrl } from '../components/Photo';
 import { RecipePicker } from '../components/RecipePicker';
 import { ConfirmSheet, Sheet } from '../components/Sheet';
 import { RECIPES, getRecipe } from '../data';
 import { WEEKDAYS, addDays, fmtDM, startOfWeek } from '../lib/dates';
-import { ensureShopRecipe, usePlan, useShop, useToday } from '../lib/hooks';
+import { ensureShopRecipe, usePeople, usePlan, useShop, useToday } from '../lib/hooks';
+import { batchPlan } from '../lib/marmitas';
 import {
   GOALS,
   SLOTS,
@@ -36,6 +39,9 @@ export function Planner() {
   const [picker, setPicker] = useState<{ date: string; slot: Slot } | null>(null);
   const [auto, setAuto] = useState(false);
   const [goal, setGoal] = useState<Goal>('equilibrado');
+  const [freezableOnly, setFreezableOnly] = useState(true);
+  const [marmitas, setMarmitas] = useState(false);
+  const [people, setPeople] = usePeople();
   const [confirmClear, setConfirmClear] = useState(false);
 
   const days = weekDays(weekStart);
@@ -43,6 +49,9 @@ export function Planner() {
   const fromDate = days.includes(today) ? today : weekStart < today ? addDays(weekStart, 7) : weekStart;
   const counts = useMemo(() => weekRecipeCounts(plan, weekStart, fromDate), [plan, weekStart, fromDate]);
   const total = useMemo(() => weekRecipeCounts(plan, weekStart).size, [plan, weekStart]);
+  const batches = useMemo(() => batchPlan(counts, people, getRecipe), [counts, people]);
+  const cookTimes = batches.reduce((n, l) => n + l.batches, 0);
+  const repeated = batches.filter((l) => l.meals > 1);
 
   useEffect(() => {
     if (!isCurrent) return;
@@ -57,9 +66,11 @@ export function Planner() {
       favorites: fav.list,
       fromDate: days.includes(today) ? today : undefined,
       variation: Math.floor(Math.random() * 1_000_000),
+      freezableOnly,
     });
     set(() => res.plan);
     trackEvent('planner_update', goal, `Cardápio automático (${res.added} refeições)`);
+    if (res.added > 0) trackEvent('week_built', 'cardapio', `${res.added} refeições, ${goal}`);
     setAuto(false);
     toast(
       res.added
@@ -70,9 +81,12 @@ export function Planner() {
 
   const toShopping = () => {
     if (counts.size === 0) return toast('Planeje algumas receitas primeiro.');
-    shop.setRec((cur) => [...counts].reduce((acc, [id, n]) => ensureShopRecipe(acc, id, n), cur));
+    shop.setRec((cur) => batches.reduce((acc, l) => ensureShopRecipe(acc, l.id, l.batches), cur));
     trackEvent('shopping_update', weekStart, `Lista da semana (${counts.size} receitas)`);
-    toast(`${counts.size} receitas na lista de compras.`, { to: '/compras', linkLabel: 'Ver lista' });
+    toast(
+      `${counts.size} ${counts.size === 1 ? 'receita' : 'receitas'} na lista de compras, para ${people} ${people === 1 ? 'pessoa' : 'pessoas'}.`,
+      { to: '/compras', linkLabel: 'Ver lista' },
+    );
   };
 
   return (
@@ -113,7 +127,10 @@ export function Planner() {
       </header>
 
       <div className="toolbar-actions">
-        <button type="button" className="btn" onClick={() => setAuto(true)}>
+        <button type="button" className="btn" onClick={() => setMarmitas(true)}>
+          <Icon name="snow" size={18} /> Marmitas da semana
+        </button>
+        <button type="button" className="btn ghost" onClick={() => setAuto(true)}>
           <Icon name="spark" size={18} /> Montar cardápio
         </button>
         <button type="button" className="btn ghost" onClick={toShopping}>
@@ -129,6 +146,39 @@ export function Planner() {
           <Icon name="trash" />
         </button>
       </div>
+
+      <section className="card batch-card" aria-labelledby="b-t">
+        <div className="batch-head">
+          <h2 id="b-t">Quanto cozinhar</h2>
+          <PeopleStepper value={people} onChange={setPeople} />
+        </div>
+        {counts.size === 0 ? (
+          <p className="small">
+            Planeje as refeições e o app calcula quantas vezes cozinhar cada receita e quanto comprar para
+            as pessoas da casa. Para congelar de uma vez, use <b>Marmitas da semana</b>.
+          </p>
+        ) : (
+          <>
+            <p>
+              {counts.size} {counts.size === 1 ? 'receita' : 'receitas'} na semana: cozinhe{' '}
+              <b>{cookTimes}×</b>
+              {repeated.length ? ' e congele o que sobrar.' : '.'}
+            </p>
+            {repeated.length > 0 && (
+              <ul className="batch-list">
+                {repeated.map((l) => (
+                  <li key={l.id}>
+                    <Link to={`/receita/${l.id}`}>{l.title}</Link>
+                    <span>
+                      {l.meals}× na semana · cozinhar <b>{l.batches}×</b>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
 
       <div className="days">
         {days.map((d, i) => {
@@ -209,9 +259,9 @@ export function Planner() {
         })}
       </div>
       <p className="small foot-note">
-        As calorias do dia somam uma porção (ou unidade) de cada receita planejada e são estimativas. O que
-        você planeja aqui vira lista de compras com as quantidades de cada receita (1× por vez em que ela
-        aparece).
+        As calorias do dia somam uma porção (ou unidade) de cada receita planejada e são estimativas. A lista
+        de compras conta uma porção por pessoa em cada refeição e calcula quantas vezes cozinhar cada
+        receita, pelo rendimento dela — por isso a mesma receita repetida na semana não é comprada em dobro.
       </p>
 
       <RecipePicker
@@ -252,6 +302,17 @@ export function Planner() {
             </label>
           ))}
         </div>
+        <label className="check-line">
+          <input
+            type="checkbox"
+            checked={freezableOnly}
+            onChange={(e) => setFreezableOnly(e.target.checked)}
+          />
+          <span>
+            <b>Só receitas que congelam bem</b>
+            <small>Deixa de fora salada, ovo mexido, suco e iogurte, que não vão ao freezer.</small>
+          </span>
+        </label>
         {fav.list.length > 0 && <p className="small">Suas receitas favoritas têm prioridade na escolha.</p>}
         <div className="sheet-actions">
           <button type="button" className="btn ghost" onClick={() => setAuto(false)}>
@@ -262,6 +323,15 @@ export function Planner() {
           </button>
         </div>
       </Sheet>
+
+      <MarmitasSheet
+        open={marmitas}
+        onClose={() => setMarmitas(false)}
+        weekStart={weekStart}
+        fromDate={fromDate}
+        people={people}
+        onPeople={setPeople}
+      />
 
       <ConfirmSheet
         open={confirmClear}

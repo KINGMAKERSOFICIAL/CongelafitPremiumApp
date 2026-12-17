@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { summarize } from '../lib/freezer';
-import { useFreezer, useShopLines, useToday } from '../lib/hooks';
+import { useFreezer, useOnline, useShopLines, useToday } from '../lib/hooks';
 import { getOfficialSiteHost, getOfficialSiteUrl } from '../lib/invite';
+import { ErrorBoundary } from './ErrorBoundary';
 import { Icon } from './Icon';
 import { InstallAppButton, InstallAutoPrompt } from './InstallAppButton';
 import { Shield } from './Shield';
@@ -15,6 +16,7 @@ export function Layout() {
   const { config } = useAuth();
   const { pathname } = useLocation();
   const today = useToday();
+  const online = useOnline();
   const { items } = useFreezer();
   const shop = useShopLines();
   const alerts = summarize(items, today);
@@ -51,6 +53,11 @@ export function Layout() {
       >
         Pular para o conteúdo
       </a>
+      {!online && (
+        <div className="offline-bar" role="status">
+          Sem internet. O que você alterar fica salvo aqui e sincroniza quando voltar.
+        </div>
+      )}
       <header className="topbar">
         <NavLink to="/" className="brand" aria-label="CongelaFit Premium — início">
           <img src={`${base}icons/logo-mark.png`} alt="" width={44} height={28} />
@@ -79,7 +86,9 @@ export function Layout() {
         </div>
       </header>
       <main className="main" id="conteudo" tabIndex={-1}>
-        <Outlet />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <footer className="foot">
         <img src={`${base}icons/logo-mark.png`} alt="" width={40} height={25} />

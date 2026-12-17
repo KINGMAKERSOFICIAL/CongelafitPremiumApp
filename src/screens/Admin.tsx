@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { CATEGORIES, RECIPES, SECTIONS, getCategory, getRecipe, search } from '../data';
 import { Icon } from '../components/Icon';
 import { PasswordInput } from '../components/PasswordInput';
+import { AiPanel } from './AdminAi';
+import { EmailQueuePanel } from './AdminEmailQueue';
 import { defaultImgUrl } from '../components/Photo';
 import { Sheet } from '../components/Sheet';
 import { apiFetch, readImageAsDataUrl } from '../lib/api';
@@ -10,7 +12,7 @@ import { useAuth } from '../lib/auth';
 import { updateRecipeImageOverride, useRecipeImageOverrides } from '../lib/recipeImages';
 import { toast } from '../lib/toast';
 
-type AdminTab = 'analytics' | 'kiwify' | 'images' | 'products';
+type AdminTab = 'analytics' | 'kiwify' | 'images' | 'products' | 'ia';
 
 interface UserInsightItem {
   id: string;
@@ -113,6 +115,14 @@ interface AnalyticsPayload {
     usersCount: number;
     totalUsers: number;
   }>;
+  activation?: {
+    activeMembers: number;
+    neverLoggedIn: number;
+    builtWeek: number;
+    builtWithin7Days: number;
+    missedWindow: number;
+    pctWithin7Days: number | null;
+  };
   topActions?: Array<{
     type: string;
     label: string;
@@ -255,6 +265,10 @@ const EMAIL_TYPE_LABEL: Record<string, string> = {
   reset: 'Nova senha',
   suspended: 'Aviso suspensão',
   test: 'Teste',
+  announcement: 'Aviso (disparo organizado)',
+  activation_day1: 'Ativação · dia 1',
+  activation_day3: 'Ativação · dia 3',
+  activation_day6: 'Ativação · dia 6',
 };
 
 export function Admin() {
@@ -262,7 +276,9 @@ export function Admin() {
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab');
   const tab: AdminTab =
-    rawTab === 'kiwify' || rawTab === 'images' || rawTab === 'products' ? rawTab : 'analytics';
+    rawTab === 'kiwify' || rawTab === 'images' || rawTab === 'products' || rawTab === 'ia'
+      ? rawTab
+      : 'analytics';
 
   const setTab = (next: AdminTab) => setParams(next === 'analytics' ? {} : { tab: next }, { replace: true });
 
@@ -292,7 +308,10 @@ export function Admin() {
       <header className="page-head">
         <p className="eyebrow">Administração</p>
         <h1>Painel de Controle</h1>
-        <p>Gerencie análises, webhook da Kiwify, imagens das receitas e links de produtos afiliados.</p>
+        <p>
+          Gerencie análises, webhook da Kiwify, imagens das receitas, links de produtos afiliados e a
+          inteligência artificial do app.
+        </p>
       </header>
 
       <div className="tabs admin-tabs" role="tablist" aria-label="Ferramentas de administrador">
@@ -332,12 +351,22 @@ export function Admin() {
         >
           <Icon name="bag" size={16} /> Itens afiliados
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'ia'}
+          className={`tab ${tab === 'ia' ? 'on' : ''}`}
+          onClick={() => setTab('ia')}
+        >
+          <Icon name="spark" size={16} /> Inteligência artificial
+        </button>
       </div>
 
       {tab === 'analytics' && <AnalyticsTab />}
       {tab === 'kiwify' && <KiwifyTab onConfigChanged={refreshAuth} />}
       {tab === 'images' && <RecipeImagesTab />}
       {tab === 'products' && <ProductsTab />}
+      {tab === 'ia' && <AiPanel />}
     </div>
   );
 }
@@ -428,6 +457,7 @@ function AnalyticsTab() {
   const s = data.summary;
   const featureAdoption = data.featureAdoption ?? [];
   const topActions = data.topActions ?? [];
+  const act = data.activation;
 
   return (
     <div className="stack">
@@ -474,9 +504,7 @@ function AnalyticsTab() {
         <div className="card kpi-card">
           <span>Planner & Favoritas</span>
           <strong>{s.totalPlannedMeals ?? 0}</strong>
-          <small>
-            refeições · {s.totalFavorites ?? 0} favoritas
-          </small>
+          <small>refeições · {s.totalFavorites ?? 0} favoritas</small>
         </div>
         <div className="card kpi-card">
           <span>Lista de compras & Itens</span>
@@ -486,6 +514,49 @@ function AnalyticsTab() {
           </small>
         </div>
       </div>
+
+      {act && (
+        <section className="card pad-card" aria-labelledby="act-t">
+          <h2 id="act-t">Ativação: quem montou a primeira semana</h2>
+          <p className="small">
+            Dos compradores com acesso ativo, quantos montaram a primeira semana de marmitas (ou o cardápio)
+            em até 7 dias depois da compra. Vale para todos os membros.
+          </p>
+          {act.activeMembers === 0 ? (
+            <p className="small">Ainda não há compradores com acesso ativo.</p>
+          ) : (
+            <>
+              <p className="activation-big">
+                <b>{act.pctWithin7Days ?? 0}%</b> em até 7 dias
+                <span>
+                  {act.builtWithin7Days} de {act.activeMembers}
+                </span>
+              </p>
+              <ul className="dash-list">
+                <li>
+                  <div>
+                    <b>Já montaram a semana (qualquer prazo)</b>
+                  </div>
+                  <span className="pill ok">{act.builtWeek}</span>
+                </li>
+                <li>
+                  <div>
+                    <b>Passaram de 7 dias sem montar</b>
+                    <small>Candidatos à mensagem de ativação</small>
+                  </div>
+                  <span className={`pill ${act.missedWindow ? 'soon' : 'ok'}`}>{act.missedWindow}</span>
+                </li>
+                <li>
+                  <div>
+                    <b>Nunca entraram no app</b>
+                  </div>
+                  <span className={`pill ${act.neverLoggedIn ? 'expired' : 'ok'}`}>{act.neverLoggedIn}</span>
+                </li>
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       <div className="admin-two">
         <section className="card pad-card">
@@ -600,7 +671,9 @@ function AnalyticsTab() {
                       <b>{u.name}</b>
                       <div className="small">{u.email}</div>
                       <div className="user-meta-pills">
-                        <span className={`pill ${u.status === 'active' ? 'ok' : u.status === 'pending' ? 'soon' : 'expired'}`}>
+                        <span
+                          className={`pill ${u.status === 'active' ? 'ok' : u.status === 'pending' ? 'soon' : 'expired'}`}
+                        >
                           {STATUS_LABEL[u.status] ?? u.status}
                         </span>
                         {u.lastDevice !== '—' && <span className="pill soon">{u.lastDevice}</span>}
@@ -627,10 +700,12 @@ function AnalyticsTab() {
                     </td>
                     <td>
                       <div className="small">
-                        <b>{u.favoritesCount}</b> favoritas · <b>{u.freezerItemsCount}</b> freezer ({u.freezerPortionsCount} porções)
+                        <b>{u.favoritesCount}</b> favoritas · <b>{u.freezerItemsCount}</b> freezer (
+                        {u.freezerPortionsCount} porções)
                       </div>
                       <div className="small">
-                        <b>{u.plannedMealsCount}</b> no planner · <b>{u.shoppingItemsCount}</b> na lista ({u.shoppingSharesCount} compart.)
+                        <b>{u.plannedMealsCount}</b> no planner · <b>{u.shoppingItemsCount}</b> na lista (
+                        {u.shoppingSharesCount} compart.)
                       </div>
                     </td>
                     <td>
@@ -737,11 +812,14 @@ function AnalyticsTab() {
           <div>
             <h2>Proteção ativa e bloqueios de segurança</h2>
             <p className="small">
-              Registro automático de tentativas de varredura, extratores de site, acessos a arquivos restritos e bloqueios de login.
+              Registro automático de tentativas de varredura, extratores de site, acessos a arquivos restritos
+              e bloqueios de login.
             </p>
           </div>
           <div className="user-meta-pills">
-            <span className="pill ok">Últimas 24h: {data.securityStats?.blockedLast24h ?? 0} bloqueio(s)</span>
+            <span className="pill ok">
+              Últimas 24h: {data.securityStats?.blockedLast24h ?? 0} bloqueio(s)
+            </span>
             <span className="pill soon">Total registrado: {data.securityStats?.totalBlocked ?? 0}</span>
           </div>
         </div>
@@ -807,8 +885,9 @@ function AnalyticsTab() {
                   {selectedDetail.user.name} · {selectedDetail.user.email}
                 </b>
                 <p>
-                  Status: <b>{STATUS_LABEL[selectedDetail.user.status] ?? selectedDetail.user.status}</b> · Logins:{' '}
-                  <b>{selectedDetail.user.loginCount}</b> · Aparelho recente: <b>{selectedDetail.lastDevice}</b> · Última atividade:{' '}
+                  Status: <b>{STATUS_LABEL[selectedDetail.user.status] ?? selectedDetail.user.status}</b> ·
+                  Logins: <b>{selectedDetail.user.loginCount}</b> · Aparelho recente:{' '}
+                  <b>{selectedDetail.lastDevice}</b> · Última atividade:{' '}
                   <b>{fmtDateTimeBR(selectedDetail.lastActivityAt)}</b>
                 </p>
               </div>
@@ -831,15 +910,18 @@ function AnalyticsTab() {
               </div>
               <div className="card kpi-card">
                 <span>Lista de compras</span>
-                <strong>{selectedDetail.summary.shoppingRecipesCount + selectedDetail.summary.shoppingManualCount}</strong>
+                <strong>
+                  {selectedDetail.summary.shoppingRecipesCount + selectedDetail.summary.shoppingManualCount}
+                </strong>
                 <small>{selectedDetail.summary.shoppingCheckedCount} comprados</small>
               </div>
             </div>
 
             {selectedDetail.cloudUpdatedAt && (
               <p className="small">
-                Último salvamento automático no banco criptografado: <b>{fmtDateTimeBR(selectedDetail.cloudUpdatedAt)}</b> ·{' '}
-                {selectedDetail.summary.marksCount} receita(s) com checklist marcado.
+                Último salvamento automático no banco criptografado:{' '}
+                <b>{fmtDateTimeBR(selectedDetail.cloudUpdatedAt)}</b> · {selectedDetail.summary.marksCount}{' '}
+                receita(s) com checklist marcado.
               </p>
             )}
 
@@ -865,7 +947,11 @@ function AnalyticsTab() {
                     return (
                       <li key={tr.id}>
                         <div>
-                          <Link to={`/receita/${tr.id}`} className="dash-recipe" onClick={() => setDetailOpen(false)}>
+                          <Link
+                            to={`/receita/${tr.id}`}
+                            className="dash-recipe"
+                            onClick={() => setDetailOpen(false)}
+                          >
                             {rec ? rec.title : tr.label || tr.id}
                           </Link>
                         </div>
@@ -878,7 +964,9 @@ function AnalyticsTab() {
             )}
 
             <div>
-              <h3 style={{ marginBottom: 6 }}>Histórico recente no aplicativo ({selectedDetail.recentEvents.length})</h3>
+              <h3 style={{ marginBottom: 6 }}>
+                Histórico recente no aplicativo ({selectedDetail.recentEvents.length})
+              </h3>
               {selectedDetail.recentEvents.length === 0 ? (
                 <p className="small">Este usuário ainda não tem ações registradas.</p>
               ) : (
@@ -982,7 +1070,9 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
   const [sendWelcomeEmail, setSendWelcomeEmail] = useState(true);
 
   // Filtro de usuários e senha gerada exibida uma única vez ao Admin
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending' | 'suspended' | 'inactive'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'pending' | 'suspended' | 'inactive'>(
+    'all',
+  );
   const [issuedAccess, setIssuedAccess] = useState<{
     email: string;
     password: string;
@@ -1206,7 +1296,9 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
   const testKiwifyApi = async () => {
     setTestingApi(true);
     try {
-      const res = await apiFetch<{ message: string }>('/api/admin/kiwify/test-connection', { method: 'POST' });
+      const res = await apiFetch<{ message: string }>('/api/admin/kiwify/test-connection', {
+        method: 'POST',
+      });
       toast(res.message);
     } catch (e2) {
       toast(e2 instanceof Error ? e2.message : 'Falha ao conectar na API da Kiwify.');
@@ -1477,7 +1569,9 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
             <button
               type="button"
               className="btn ghost sm"
-              onClick={() => void copyText(`E-mail: ${issuedAccess.email}\nSenha: ${issuedAccess.password}`, 'Credenciais')}
+              onClick={() =>
+                void copyText(`E-mail: ${issuedAccess.email}\nSenha: ${issuedAccess.password}`, 'Credenciais')
+              }
             >
               <Icon name="copy" size={14} /> Copiar dados
             </button>
@@ -1494,7 +1588,12 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
           <div className="dash-head">
             <h2>1. Comunicação em Tempo Real — Webhook Kiwify</h2>
             <div className="table-actions">
-              <a href="https://kiwify.com.br/" target="_blank" rel="noopener noreferrer" className="btn ghost sm">
+              <a
+                href="https://kiwify.com.br/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn ghost sm"
+              >
                 <Icon name="external" size={14} /> Abrir Kiwify
               </a>
               <a
@@ -1508,30 +1607,41 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
             </div>
           </div>
           <p className="small">
-            Quando o cliente compra, a Kiwify avisa este servidor automaticamente: o app <b>gera e-mail + senha</b> e
-            envia para o aluno. Se o pagamento atrasar, for recusado, cancelado ou reembolsado, a plataforma{' '}
-            <b>suspende o acesso na hora</b>.
+            Quando o cliente compra, a Kiwify avisa este servidor automaticamente: o app{' '}
+            <b>gera e-mail + senha</b> e envia para o aluno. Se o pagamento atrasar, for recusado, cancelado
+            ou reembolsado, a plataforma <b>suspende o acesso na hora</b>.
           </p>
 
           <div className="field">
             <label htmlFor="kw-url">URL do Webhook pronta para colar na Kiwify</label>
             <div className="field-row">
               <input id="kw-url" type="text" readOnly value={webhookUrl} />
-              <button type="button" className="btn ghost" onClick={() => void copyText(webhookUrl, 'URL do Webhook')}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void copyText(webhookUrl, 'URL do Webhook')}
+              >
                 <Icon name="copy" size={16} /> Copiar URL
               </button>
-              <button type="button" className="btn ghost" onClick={() => void testEndpointLive()} disabled={probing}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => void testEndpointLive()}
+                disabled={probing}
+              >
                 <Icon name="check" size={16} /> {probing ? 'Testando…' : 'Verificar status'}
               </button>
             </div>
             <p className="hint">
-              Se preferir validar pela assinatura HMAC-SHA1 da Kiwify, use <code>{webhookBaseUrl}</code> e cole o
-              Token gerado pela Kiwify no campo &ldquo;Token / Segredo&rdquo; abaixo.
+              Se preferir validar pela assinatura HMAC-SHA1 da Kiwify, use <code>{webhookBaseUrl}</code> e
+              cole o Token gerado pela Kiwify no campo &ldquo;Token / Segredo&rdquo; abaixo.
             </p>
           </div>
 
           <div className="field">
-            <label htmlFor="kw-official-site">Domínio oficial do aplicativo e site (editável a qualquer momento)</label>
+            <label htmlFor="kw-official-site">
+              Domínio oficial do aplicativo e site (editável a qualquer momento)
+            </label>
             <div className="field-row">
               <input
                 id="kw-official-site"
@@ -1550,13 +1660,15 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
               </button>
             </div>
             <p className="hint">
-              Alterar este domínio atualiza automaticamente os links do rodapé, tela Sobre, etiquetas, mensagens de
-              convite e rodapé dos e-mails enviados aos alunos.
+              Alterar este domínio atualiza automaticamente os links do rodapé, tela Sobre, etiquetas,
+              mensagens de convite e rodapé dos e-mails enviados aos alunos.
             </p>
           </div>
 
           <div className="field">
-            <label htmlFor="kw-host">Domínio onde o app está hospedado (usado no link de login do e-mail)</label>
+            <label htmlFor="kw-host">
+              Domínio onde o app está hospedado (usado no link de login do e-mail)
+            </label>
             <input
               id="kw-host"
               type="url"
@@ -1638,9 +1750,10 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
                 <br />
                 2. Cole a URL acima e selecione o produto <b>CongelaFit</b>.
                 <br />
-                3. Marque os eventos de <b>liberação</b> (<i>Compra aprovada</i>, <i>Assinatura renovada</i>) e os de{' '}
-                <b>suspensão automática</b> (<i>Compra recusada</i>, <i>Boleto/Pix gerado</i>, <i>Assinatura atrasada</i>,{' '}
-                <i>Assinatura cancelada</i>, <i>Compra reembolsada</i>, <i>Chargeback</i>).
+                3. Marque os eventos de <b>liberação</b> (<i>Compra aprovada</i>, <i>Assinatura renovada</i>)
+                e os de <b>suspensão automática</b> (<i>Compra recusada</i>, <i>Boleto/Pix gerado</i>,{' '}
+                <i>Assinatura atrasada</i>, <i>Assinatura cancelada</i>, <i>Compra reembolsada</i>,{' '}
+                <i>Chargeback</i>).
               </p>
             </div>
           </div>
@@ -1652,7 +1765,8 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
 
           <div className="form-actions">
             <button type="submit" className="btn" disabled={savingSection === 'webhook'}>
-              <Icon name="check" size={17} /> {savingSection === 'webhook' ? 'Salvando…' : 'Salvar Webhook Kiwify'}
+              <Icon name="check" size={17} />{' '}
+              {savingSection === 'webhook' ? 'Salvando…' : 'Salvar Webhook Kiwify'}
             </button>
           </div>
         </form>
@@ -1666,8 +1780,8 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
             </span>
           </div>
           <p className="small">
-            Além do Webhook em tempo real, conecte a <b>API Pública da Kiwify</b> para consultar vendas antigas ou
-            conferir inadimplências diretamente na Kiwify com um clique.
+            Além do Webhook em tempo real, conecte a <b>API Pública da Kiwify</b> para consultar vendas
+            antigas ou conferir inadimplências diretamente na Kiwify com um clique.
           </p>
 
           <div className="field-grid">
@@ -1693,11 +1807,14 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
             </div>
             <div className="field">
               <label htmlFor="kw-client-secret">
-                Client Secret {settings.hasKiwifyClientSecret && <small>(já salvo — deixe vazio para manter)</small>}
+                Client Secret{' '}
+                {settings.hasKiwifyClientSecret && <small>(já salvo — deixe vazio para manter)</small>}
               </label>
               <PasswordInput
                 id="kw-client-secret"
-                placeholder={settings.hasKiwifyClientSecret ? '••••••••••••' : 'Cole o Client Secret da Kiwify'}
+                placeholder={
+                  settings.hasKiwifyClientSecret ? '••••••••••••' : 'Cole o Client Secret da Kiwify'
+                }
                 value={kiwifyClientSecret}
                 onChange={(e) => setKiwifyClientSecret(e.target.value)}
               />
@@ -1715,10 +1832,20 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
           </div>
 
           <div className="table-actions">
-            <button type="button" className="btn ghost" onClick={() => void testKiwifyApi()} disabled={testingApi}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => void testKiwifyApi()}
+              disabled={testingApi}
+            >
               <Icon name="check" size={16} /> {testingApi ? 'Conectando…' : 'Testar API Kiwify'}
             </button>
-            <button type="button" className="btn ghost" onClick={() => void syncKiwifySales()} disabled={syncingSales}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => void syncKiwifySales()}
+              disabled={syncingSales}
+            >
               <Icon name="reset" size={16} /> {syncingSales ? 'Sincronizando…' : 'Sincronizar vendas agora'}
             </button>
             {settings.kiwifyLastSyncAt && (
@@ -1728,8 +1855,8 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
             )}
           </div>
           <p className="hint">
-            Onde pegar na Kiwify: <b>Apps → API → Criar API Key</b>. Copie <b>Client ID</b>, <b>Client Secret</b> e{' '}
-            <b>Account ID</b>.
+            Onde pegar na Kiwify: <b>Apps → API → Criar API Key</b>. Copie <b>Client ID</b>,{' '}
+            <b>Client Secret</b> e <b>Account ID</b>.
           </p>
 
           {apiErr && (
@@ -1749,7 +1876,9 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
         {(() => {
           const emailServerSaved =
             settings.activeEmailProvider !== 'outbox' ||
-            Boolean(settings.smtpHost || settings.hasSmtpPass || settings.hasResendKey || settings.emailFromAddress);
+            Boolean(
+              settings.smtpHost || settings.hasSmtpPass || settings.hasResendKey || settings.emailFromAddress,
+            );
           const emailLocked = emailServerSaved && !emailServerUnlocked;
           return (
             <form className="card pad-card stack" onSubmit={saveEmailSettings}>
@@ -1764,8 +1893,8 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
                 </span>
               </div>
               <p className="small">
-                Configure o servidor de e-mail para que cada aluno receba automaticamente na caixa de entrada seu{' '}
-                <b>e-mail</b> e <b>senha gerada</b> assim que o pagamento for confirmado.
+                Configure o servidor de e-mail para que cada aluno receba automaticamente na caixa de entrada
+                seu <b>e-mail</b> e <b>senha gerada</b> assim que o pagamento for confirmado.
               </p>
 
               {emailLocked && (
@@ -1774,14 +1903,11 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
                   <div style={{ flex: 1 }}>
                     <b>Servidor de e-mail salvo e protegido</b>
                     <p>
-                      As configurações já salvas permanecem preservadas e bloqueadas contra alterações acidentais.
+                      As configurações já salvas permanecem preservadas e bloqueadas contra alterações
+                      acidentais.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="btn ghost sm"
-                    onClick={() => setEmailServerUnlocked(true)}
-                  >
+                  <button type="button" className="btn ghost sm" onClick={() => setEmailServerUnlocked(true)}>
                     <Icon name="edit" size={15} /> Alterar servidor
                   </button>
                 </div>
@@ -1794,7 +1920,9 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
                     <select
                       id="mail-prov"
                       value={emailProvider}
-                      onChange={(e) => setEmailProvider(e.target.value as 'auto' | 'smtp' | 'resend' | 'outbox')}
+                      onChange={(e) =>
+                        setEmailProvider(e.target.value as 'auto' | 'smtp' | 'resend' | 'outbox')
+                      }
                     >
                       <option value="auto">Automático (usa Resend ou SMTP se configurados)</option>
                       <option value="smtp">SMTP (Gmail, Brevo, Hostinger, Zoho)</option>
@@ -1856,7 +1984,8 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
                   </div>
                   <div className="field">
                     <label htmlFor="smtp-pass">
-                      Senha SMTP / App Password {settings.hasSmtpPass && <small>(já salva — vazio mantém)</small>}
+                      Senha SMTP / App Password{' '}
+                      {settings.hasSmtpPass && <small>(já salva — vazio mantém)</small>}
                     </label>
                     <PasswordInput
                       id="smtp-pass"
@@ -1908,7 +2037,12 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
                   value={testEmailDest}
                   onChange={(e) => setTestEmailDest(e.target.value)}
                 />
-                <button type="button" className="btn ghost" onClick={() => void sendTestMail()} disabled={testingEmail}>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => void sendTestMail()}
+                  disabled={testingEmail}
+                >
                   <Icon name="send" size={16} /> {testingEmail ? 'Enviando…' : 'Enviar e-mail de teste'}
                 </button>
                 <button type="button" className="btn ghost" onClick={scrollToEmailEditor}>
@@ -1956,13 +2090,17 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
         })()}
       </div>
 
+      {/* BLOCO 3A: DISPARO ORGANIZADO (FILA COM LIMITE POR DIA) */}
+      <EmailQueuePanel />
+
       {/* BLOCO 3B: EDITOR E PRÉVIA DO HTML DOS E-MAILS */}
       <section ref={editorSectionRef} className="card pad-card stack">
         <div className="dash-head">
           <div>
             <h2>Editor do HTML dos E-mails + Prévia ao Vivo</h2>
             <p className="small">
-              Edite o código HTML e o assunto de cada e-mail enviado aos alunos e veja na hora como ele aparece na caixa de entrada.
+              Edite o código HTML e o assunto de cada e-mail enviado aos alunos e veja na hora como ele
+              aparece na caixa de entrada.
             </p>
           </div>
           {activeTemplate && (
@@ -2103,7 +2241,8 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
         <section className="card pad-card stack">
           <h2>Testar evento Webhook</h2>
           <p className="small">
-            Simule uma compra aprovada (gera senha + dispara e-mail) ou um atraso/cancelamento (suspende na hora).
+            Simule uma compra aprovada (gera senha + dispara e-mail) ou um atraso/cancelamento (suspende na
+            hora).
           </p>
           <form className="form" onSubmit={simulateWebhook}>
             <div className="field">
@@ -2149,7 +2288,8 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
         <section className="card pad-card stack">
           <h2>Liberar usuário manualmente</h2>
           <p className="small">
-            Cadastre o aluno manualmente com geração automática de senha e envio imediato de e-mail de boas-vindas.
+            Cadastre o aluno manualmente com geração automática de senha e envio imediato de e-mail de
+            boas-vindas.
           </p>
           <form className="form" onSubmit={addMember}>
             <div className="field">
@@ -2188,7 +2328,11 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
               )}
             </div>
             <label className="check-inline">
-              <input type="checkbox" checked={autoGenPass} onChange={(e) => setAutoGenPass(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={autoGenPass}
+                onChange={(e) => setAutoGenPass(e.target.checked)}
+              />
               <span>Gerar senha inicial automática (padrão: primeironome12345)</span>
             </label>
             <label className="check-inline">
@@ -2294,7 +2438,9 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
                           type="button"
                           className="btn ghost sm"
                           onClick={() =>
-                            void updateMember(m.id, { status: m.status === 'active' ? 'suspended' : 'active' })
+                            void updateMember(m.id, {
+                              status: m.status === 'active' ? 'suspended' : 'active',
+                            })
                           }
                         >
                           {m.status === 'active' ? 'Suspender' : 'Reativar'}
@@ -2349,7 +2495,11 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
                         <span
                           className={`pill ${e.status === 'sent' ? 'ok' : e.status === 'outbox' ? 'soon' : 'expired'}`}
                         >
-                          {e.status === 'sent' ? 'Enviado' : e.status === 'outbox' ? 'Caixa de saída' : 'Falha'}
+                          {e.status === 'sent'
+                            ? 'Enviado'
+                            : e.status === 'outbox'
+                              ? 'Caixa de saída'
+                              : 'Falha'}
                         </span>
                         {e.error && <div className="small">{e.error}</div>}
                       </td>
@@ -2518,9 +2668,7 @@ function RecipeImagesTab() {
     setSaving(true);
     try {
       const payload =
-        mode === 'upload'
-          ? { mode: 'upload', dataUrl: fileDataUrl }
-          : { mode: 'link', url: urlInput.trim() };
+        mode === 'upload' ? { mode: 'upload', dataUrl: fileDataUrl } : { mode: 'link', url: urlInput.trim() };
       const res = await apiFetch<{ override: { url: string } }>(
         `/api/admin/recipes/${editingRecipe.id}/image`,
         {
@@ -2684,7 +2832,11 @@ function RecipeImagesTab() {
                                 <b>{r.title}</b>
                                 {custom && <span className="pill ok">Personalizada</span>}
                                 <div className="table-actions">
-                                  <button type="button" className="btn sm ghost" onClick={() => openEditor(r.id)}>
+                                  <button
+                                    type="button"
+                                    className="btn sm ghost"
+                                    onClick={() => openEditor(r.id)}
+                                  >
                                     <Icon name="edit" size={14} /> Trocar
                                   </button>
                                   {custom && (
@@ -2775,7 +2927,10 @@ function RecipeImagesTab() {
                 <div>
                   <span className="small">Atual no app</span>
                   <img
-                    src={overrides[editingRecipe.id] ?? defaultImgUrl(editingRecipe.img ?? editingRecipe.id, true)}
+                    src={
+                      overrides[editingRecipe.id] ??
+                      defaultImgUrl(editingRecipe.img ?? editingRecipe.id, true)
+                    }
                     alt=""
                     className="preview-thumb"
                   />
@@ -2783,11 +2938,7 @@ function RecipeImagesTab() {
                 {(mode === 'link' ? urlInput : fileDataUrl) && (
                   <div>
                     <span className="small">Nova imagem</span>
-                    <img
-                      src={mode === 'link' ? urlInput : fileDataUrl}
-                      alt=""
-                      className="preview-thumb"
-                    />
+                    <img src={mode === 'link' ? urlInput : fileDataUrl} alt="" className="preview-thumb" />
                   </div>
                 )}
               </div>
@@ -3066,7 +3217,8 @@ function ProductsTab() {
 
           <div className="form-actions">
             <button type="submit" className="btn" disabled={saving}>
-              <Icon name="check" size={17} /> {saving ? 'Salvando…' : editingId ? 'Salvar alterações' : 'Adicionar item'}
+              <Icon name="check" size={17} />{' '}
+              {saving ? 'Salvando…' : editingId ? 'Salvar alterações' : 'Adicionar item'}
             </button>
             {editingId && (
               <button type="button" className="btn ghost" onClick={resetForm}>

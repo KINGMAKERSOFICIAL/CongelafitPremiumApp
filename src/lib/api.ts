@@ -77,7 +77,8 @@ export type UserActivityEventType =
   | 'guide_view'
   | 'product_click'
   | 'referral_share'
-  | 'app_install';
+  | 'app_install'
+  | 'week_built';
 
 export function apiPutKeepalive(path: string, body: unknown): void {
   const headers: Record<string, string> = {

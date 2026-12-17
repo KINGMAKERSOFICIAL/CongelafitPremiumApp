@@ -208,6 +208,10 @@ function bindLifecycleFlush() {
     }
   };
   window.addEventListener('pagehide', flushSoon);
+  // Voltou a internet: envia o que ficou pendente enquanto estava offline.
+  window.addEventListener('online', () => {
+    if (dirty && activeSyncUserId) void flushUserStoreSync();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') flushSoon();
   });

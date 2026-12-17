@@ -49,6 +49,9 @@ function defaultDatabase(): Database {
     affiliateProducts: [],
     webhookLogs: [],
     emailLogs: [],
+    emailQueue: [],
+    emailSentByDay: {},
+    aiUsageByDay: {},
     analytics: {
       totalLogins: 0,
       recipeViews: {},
@@ -113,6 +116,11 @@ export function loadDb(): Database {
         affiliateProducts: Array.isArray(parsed.affiliateProducts) ? parsed.affiliateProducts : [],
         webhookLogs: Array.isArray(parsed.webhookLogs) ? parsed.webhookLogs : [],
         emailLogs: Array.isArray(parsed.emailLogs) ? parsed.emailLogs : [],
+        emailQueue: Array.isArray(parsed.emailQueue) ? parsed.emailQueue : [],
+        emailSentByDay:
+          parsed.emailSentByDay && typeof parsed.emailSentByDay === 'object' ? parsed.emailSentByDay : {},
+        aiUsageByDay:
+          parsed.aiUsageByDay && typeof parsed.aiUsageByDay === 'object' ? parsed.aiUsageByDay : {},
         analytics: {
           totalLogins: parsed.analytics?.totalLogins ?? 0,
           recipeViews: parsed.analytics?.recipeViews ?? {},

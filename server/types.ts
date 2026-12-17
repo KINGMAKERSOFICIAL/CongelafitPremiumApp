@@ -20,6 +20,9 @@ export interface StoredUser {
   accessEmailStatus?: 'sent' | 'failed' | 'outbox';
   accessEmailError?: string;
   affiliateLink?: string;
+  /** Pediu para não receber avisos nem lembretes por e-mail (os e-mails de acesso continuam). */
+  emailOptOut?: boolean;
+  emailOptOutAt?: string;
   loginCount: number;
   lastLoginAt?: string;
   createdAt: string;
@@ -58,7 +61,51 @@ export interface WebhookLog {
   detail: string;
 }
 
-export type EmailTemplateType = 'welcome' | 'reactivated' | 'reset' | 'suspended' | 'test';
+export type EmailTemplateType =
+  | 'welcome'
+  | 'reactivated'
+  | 'reset'
+  | 'suspended'
+  | 'test'
+  | 'announcement'
+  | 'activation_day1'
+  | 'activation_day3'
+  | 'activation_day6';
+
+/** Fila de disparos organizados: quanto, quando e se está rodando. */
+export interface EmailQueueSettings {
+  /** Máximo de e-mails por dia (todos os tipos, no horário de Brasília). */
+  dailyLimit: number;
+  /** Início da janela de envio, "HH:MM" (Brasília). */
+  windowStart: string;
+  /** Fim da janela de envio, "HH:MM" (Brasília). */
+  windowEnd: string;
+  /** Espalha os envios pela janela em vez de mandar tudo de uma vez. */
+  spread: boolean;
+  /** Pausa tudo: nada sai até a pessoa retomar. */
+  paused: boolean;
+  /** Lembretes automáticos de ativação (dia 1, 3 e 6). Desligado até o admin ligar. */
+  activationEnabled: boolean;
+}
+
+export type EmailJobStatus = 'pending' | 'sent' | 'failed' | 'canceled';
+
+export interface EmailJob {
+  id: string;
+  createdAt: string;
+  userId: string;
+  to: string;
+  name: string;
+  type: EmailTemplateType;
+  /** Nome legível do disparo, ex.: "Aviso manual" ou "Ativação · dia 3". */
+  campaign: string;
+  status: EmailJobStatus;
+  attempts: number;
+  /** Não tentar antes disto (nova tentativa depois de uma falha). */
+  nextTryAt?: string;
+  sentAt?: string;
+  error?: string;
+}
 
 export interface EmailTemplateOverride {
   subject: string;
@@ -111,6 +158,9 @@ export interface AppSettings {
   emailFromAddress?: string;
   sendSuspensionEmail?: boolean;
   emailTemplates?: Partial<Record<EmailTemplateType, EmailTemplateOverride>>;
+  emailQueue?: Partial<EmailQueueSettings>;
+  /** IA configurável pelo Admin (chaves criptografadas; ver server/ai.ts). */
+  ai?: Partial<import('./ai.ts').AiSettings>;
   updatedAt: string;
 }
 
@@ -128,5 +178,11 @@ export interface Database {
   affiliateProducts: AffiliateProduct[];
   webhookLogs: WebhookLog[];
   emailLogs: EmailLog[];
+  /** Fila de disparos organizados (opcional: bancos antigos não têm). */
+  emailQueue?: EmailJob[];
+  /** E-mails enviados por dia (dia de Brasília → quantidade), de todos os tipos. */
+  emailSentByDay?: Record<string, number>;
+  /** Perguntas ao assistente por dia (dia de Brasília → id da pessoa → quantidade). */
+  aiUsageByDay?: Record<string, Record<string, number>>;
   analytics: AnalyticsData;
 }

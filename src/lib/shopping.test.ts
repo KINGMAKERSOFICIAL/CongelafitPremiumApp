@@ -172,3 +172,41 @@ describe('shopping: as 396 receitas', () => {
     expect(lines.length).toBeLessThan(total);
   });
 });
+
+describe('shopping: o mesmo produto escrito de jeitos diferentes vira uma linha só', () => {
+  const merge = (lines: string[]) => aggregate([{ id: 'x', factor: 1, lines }]);
+  const names = (ls: ReturnType<typeof aggregate>) => ls.map((l) => l.name);
+
+  it('abobrinha, abobrinha italiana e abobrinha média laminada', () => {
+    const l = merge(['2 abobrinhas', '1 abobrinha italiana', '1 abobrinha média laminada']);
+    expect(names(l)).toHaveLength(1);
+    expect(l[0].name).toMatch(/^Abobrinha/);
+    expect(l[0].amounts.find((a) => a.unit === 'un')?.qty).toBe(4);
+  });
+
+  it('os tipos de alface e a folha de alface', () => {
+    const l = merge(['1 maço de alface americana', '1 maço de alface crespa', '1 maço de alface lisa', '1 alface roxa']);
+    expect(names(l)).toEqual(['Alface']);
+  });
+
+  it('parmesão e queijo parmesão', () => {
+    const l = merge(['2 colheres (sopa) de parmesão ralado', '1 colher (sopa) de queijo parmesão ralado']);
+    expect(names(l)).toEqual(['Queijo parmesão']);
+    expect(l[0].amounts[0].qty).toBe(3);
+  });
+
+  it('frango, peito e filé de frango somam juntos', () => {
+    const l = merge(['300 g de frango', '200 g de peito de frango', '500 g de filés de frango', '100 g de peito de frango grelhado']);
+    expect(names(l)).toEqual(['Peito de frango']);
+    expect(l[0].amounts[0].qty).toBe(1100);
+  });
+
+  it('não junta cortes diferentes: coxa, sobrecoxa e frango moído ficam separados', () => {
+    const l = merge(['500 g de coxa de frango', '500 g de sobrecoxa de frango', '300 g de peito de frango moído', '200 g de peito de frango']);
+    expect(names(l)).toHaveLength(4);
+  });
+
+  it('legumes e legumes variados', () => {
+    expect(names(merge(['1 xícara de legumes', '1 xícara de legumes variados']))).toEqual(['Legumes']);
+  });
+});

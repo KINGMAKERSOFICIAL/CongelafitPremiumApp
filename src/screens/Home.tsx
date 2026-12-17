@@ -6,16 +6,19 @@ import { RecipeCard } from '../components/RecipeCard';
 import { RECIPES, getRecipe } from '../data';
 import { WEEKDAYS, fmtDM, weekdayIndex } from '../lib/dates';
 import { STATUS_LABEL, sortFifo, statusOf, statusText, summarize, unitText } from '../lib/freezer';
+import { useAssistantStatus } from '../lib/assistant';
 import { useFreezer, usePlan, useShopLines, useToday } from '../lib/hooks';
+import { needsFirstWeek } from '../lib/marmitas';
 import { SLOTS, recipesIn } from '../lib/planner';
+import { achievements, nextStep, planStreak, weekProgress } from '../lib/progress';
 import { useFavorites } from '../lib/store';
 import type { Recipe } from '../types';
 
+const ASK_SHORTCUT = { to: '/assistente', label: 'Perguntar', icon: 'spark' };
 const SHORTCUTS = [
-  { to: '/receitas', label: 'Receitas', icon: 'book' },
-  { to: '/guias', label: 'Guias', icon: 'shield' },
-  { to: '/favoritos', label: 'Favoritas', icon: 'heart' },
   { to: '/buscar', label: 'Buscar', icon: 'search' },
+  { to: '/favoritos', label: 'Favoritas', icon: 'heart' },
+  { to: '/guias', label: 'Guias', icon: 'shield' },
 ];
 
 export function Home() {
@@ -24,6 +27,7 @@ export function Home() {
   const { plan } = usePlan();
   const shop = useShopLines();
   const fav = useFavorites();
+  const { status: ai } = useAssistantStatus();
 
   const sum = summarize(items, today);
   const next = useMemo(() => sortFifo(items).slice(0, 3), [items]);
@@ -46,8 +50,13 @@ export function Home() {
     return picks;
   }, [today]);
 
+  const firstWeek = needsFirstWeek(plan, shop.recipes.length);
   const alerts = sum.soon + sum.expired;
-  const shopTotal = shop.lines.length;
+  const weekInput = { plan, today, items, shopLines: shop.lines.length, shopOpen: shop.open };
+  const progress = weekProgress(weekInput);
+  const streak = planStreak(plan, today);
+  const badges = achievements(weekInput);
+  const step = nextStep({ ...weekInput, firstWeek });
 
   return (
     <div className="page dash">
@@ -63,8 +72,81 @@ export function Home() {
             </Link>
           </div>
         </div>
-        <p>Seu freezer, o cardápio do dia e a lista de compras em um só lugar.</p>
       </header>
+
+      {firstWeek ? (
+        <section className="card start-card" aria-labelledby="d-start">
+          <div>
+            <p className="eyebrow">Comece por aqui · 2 minutos</p>
+            <h2 id="d-start">{step.title}</h2>
+            <p>3 pratos, quanto cozinhar e a lista no WhatsApp.</p>
+          </div>
+          <Link to={step.to} className="btn">
+            <Icon name="snow" size={18} /> {step.cta}
+          </Link>
+        </section>
+      ) : (
+        <section className={`card next-card ${step.id}`} aria-labelledby="d-next">
+          <div>
+            <p className="eyebrow">Agora</p>
+            <h2 id="d-next">{step.title}</h2>
+          </div>
+          <Link to={step.to} className={step.id === 'done' ? 'btn ghost' : 'btn'}>
+            {step.cta} <Icon name="arrow" size={16} />
+          </Link>
+        </section>
+      )}
+
+      {!firstWeek && (
+        <section className="card week-card" aria-labelledby="d-week">
+          <div className="week-head">
+            <h2 id="d-week">Sua semana</h2>
+            {streak > 0 && (
+              <span className="streak" title="Semanas seguidas com cardápio planejado">
+                <Icon name="flame" size={16} /> {streak} {streak === 1 ? 'semana' : 'semanas'}
+              </span>
+            )}
+            <span className="week-count" aria-label={`${progress.done} de ${progress.total} passos`}>
+              {progress.done}/{progress.total}
+            </span>
+          </div>
+          <div
+            className="week-bar"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress.pct}
+            aria-label="Progresso da semana"
+          >
+            <i style={{ width: `${progress.pct}%` }} />
+          </div>
+          <ul className="week-steps">
+            {progress.steps.map((st) => (
+              <li key={st.id}>
+                <Link to={st.to} className={st.done ? 'done' : ''}>
+                  <span className="week-tick" aria-hidden="true">
+                    {st.done && <Icon name="check" size={14} />}
+                  </span>
+                  <b>{st.label}</b>
+                  <small>{st.detail}</small>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <ul className="badges" aria-label="Conquistas">
+            {badges.map((b) => (
+              <li
+                key={b.id}
+                className={b.done ? 'on' : ''}
+                title={b.done ? b.label : `${b.label}: ${b.hint}`}
+              >
+                <Icon name={b.done ? 'check' : 'lock'} size={12} /> {b.label}
+                <span className="sr-only">{b.done ? ' (conquistada)' : ` (${b.hint})`}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="dash-grid">
         <section className="card dash-card" aria-labelledby="d-fz">
@@ -78,7 +160,7 @@ export function Home() {
           </div>
           {items.length === 0 ? (
             <div className="dash-empty">
-              <p>Registre as marmitas que você congelou e o app avisa o que consumir primeiro.</p>
+              <p>Registre o que congelou e o app avisa o que consumir primeiro.</p>
               <Link to="/freezer/novo" className="btn sm">
                 <Icon name="plus" size={16} /> Registrar marmita
               </Link>
@@ -126,7 +208,7 @@ export function Home() {
           </div>
           {meals.length === 0 ? (
             <div className="dash-empty">
-              <p>Nada planejado para hoje. Monte a semana em poucos toques.</p>
+              <p>Nada planejado para hoje.</p>
               <Link to="/planner" className="btn sm">
                 <Icon name="spark" size={16} /> Planejar
               </Link>
@@ -148,30 +230,10 @@ export function Home() {
             </ul>
           )}
         </section>
-
-        <section className="card dash-card" aria-labelledby="d-sh">
-          <div className="dash-head">
-            <h2 id="d-sh">
-              <Icon name="cart" size={20} /> Compras
-            </h2>
-            <Link to="/compras" className="link-btn">
-              Abrir <Icon name="arrow" size={14} />
-            </Link>
-          </div>
-          {shopTotal === 0 ? (
-            <div className="dash-empty">
-              <p>Sua lista está vazia. Adicione receitas e as quantidades são somadas automaticamente.</p>
-            </div>
-          ) : (
-            <p className="dash-sum">
-              <b>{shop.open}</b> {shop.open === 1 ? 'item falta' : 'itens faltam'} de {shopTotal}
-            </p>
-          )}
-        </section>
       </div>
 
       <ul className="shortcuts" aria-label="Atalhos">
-        {SHORTCUTS.map((s) => (
+        {(ai?.enabled ? [ASK_SHORTCUT, ...SHORTCUTS] : SHORTCUTS).map((s) => (
           <li key={s.to}>
             <Link to={s.to} className="card shortcut">
               <Icon name={s.icon} size={22} />
@@ -187,7 +249,6 @@ export function Home() {
       <section className="block" aria-labelledby="s-hoje">
         <div className="block-head">
           <h2 id="s-hoje">Para hoje</h2>
-          <p>Sugestões que mudam todo dia</p>
         </div>
         <div className="recipe-grid">
           {daily.map((r) => (

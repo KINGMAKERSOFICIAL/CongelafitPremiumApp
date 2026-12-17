@@ -306,6 +306,10 @@ const PREP_WORDS = new Set(
     'picadinho',
     'fininho',
     'fininha',
+    'laminado',
+    'laminada',
+    'laminados',
+    'laminadas',
   ].map((w) => norm(w)),
 );
 
@@ -325,6 +329,12 @@ const ALIASES: [RegExp, string, string?][] = [
   [/^(salsa|salsinha)$/, 'salsinha'],
   [/^(clara|gema)( de ovo)?$/, 'ovo', 'Ovos'],
   [/^ovo( inteiro| mexido| caipira| grande| pequeno| de galinha)?$/, 'ovo', 'Ovos'],
+  // O mesmo produto escrito de jeitos diferentes nas receitas vira uma linha só na lista de compras.
+  [/^abobrinha( italiana| verde)?$/, 'abobrinha', 'Abobrinhas'],
+  [/^(folha de )?alface( americana| crespa| lisa| roxa| frise)?$/, 'alface'],
+  [/^(queijo )?parmesao( ralado)?$/, 'queijo parmesão'],
+  [/^(frango|peito de frango( grelhado)?|file( fino)? de frango|file de peito de frango)$/, 'peito de frango', 'Peitos de frango'],
+  [/^legume( variado| picado)?$/, 'legumes'],
 ];
 
 const NOUN_DE = /^(?:(?:suco|raspas?|casca|cascas|polpa)\s+(?:(?:e|da|de|do)\s+)*)+(?=\d|[½¼¾⅓⅔⅛])/i;

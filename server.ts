@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import compression from 'compression';
 import express from 'express';
 import {
   clearSessionCookie,
@@ -16,9 +17,34 @@ import {
   verifyPassword,
   type AuthedRequest,
 } from './server/auth.ts';
+import { adminAiView, aiUsage, applyAiSettingsInput, isAiProvider, resolveAiSettings } from './server/ai.ts';
+import { askAssistant, assistantStatus, testAiConnection } from './server/assistant.ts';
 import { fetchKiwifyOAuthToken, fetchKiwifySalesPage, resolveKiwifyApiConfig } from './server/kiwifyApi.ts';
 import {
-  dispatchEmail,
+  MANUAL_TYPES,
+  QUEUE_AUDIENCES,
+  audienceMembers,
+  bumpSentToday,
+  cancelJobs,
+  enqueueActivation,
+  enqueueJobs,
+  pruneJobs,
+  queueStats,
+  resolveQueueSettings,
+  runQueue,
+  validateQueueSettingsInput,
+  type QueueAudience,
+} from './server/emailQueue.ts';
+import {
+  UNSUBSCRIBE_PATH,
+  unsubscribeConfirmPage,
+  unsubscribeDonePage,
+  unsubscribeInvalidPage,
+  unsubscribeUrl,
+  verifyUnsubscribeToken,
+} from './server/unsubscribe.ts';
+import {
+  EMAIL_TEMPLATE_META,
   getAllEmailTemplatesState,
   isEmailTemplateType,
   renderPreviewForType,
@@ -26,6 +52,7 @@ import {
   sanitizeEmailHtml,
   sendCredentialsEmail,
   sendReactivatedEmail,
+  sendSimpleTemplateEmail,
   sendSuspendedEmail,
   sendTestEmail,
 } from './server/mailer.ts';
@@ -80,15 +107,26 @@ function cleanText(value: unknown, max = 300): string {
 }
 
 function resolveLoginUrl(settingsBaseUrl: string | undefined, fallbackOrigin?: string): string {
-  const rawBase = (settingsBaseUrl || fallbackOrigin || 'https://www.congelafit.com.br').trim().replace(/\/+$/, '');
+  const rawBase = (settingsBaseUrl || fallbackOrigin || 'https://www.congelafit.com.br')
+    .trim()
+    .replace(/\/+$/, '');
   const normalized = rawBase.includes('://ais-dev-')
     ? rawBase.replace('://ais-dev-', '://ais-pre-')
     : rawBase;
   return isValidHttpUrl(normalized) ? normalized : 'https://www.congelafit.com.br';
 }
 
-function appendEmailLog(db: ReturnType<typeof loadDb>, log: Parameters<typeof dispatchEmail>[0] extends never ? never : import('./server/types.ts').EmailLog) {
+type EmailLogEntry = import('./server/types.ts').EmailLog;
+
+/** Só guarda o registro no histórico (a fila de disparos conta a cota por conta própria). */
+function pushEmailLog(db: ReturnType<typeof loadDb>, log: EmailLogEntry) {
   db.emailLogs = [log, ...db.emailLogs].slice(0, 150);
+}
+
+/** Guarda o registro e, se o e-mail saiu de verdade, desconta da cota diária da fila de disparos. */
+function appendEmailLog(db: ReturnType<typeof loadDb>, log: EmailLogEntry) {
+  pushEmailLog(db, log);
+  if (log.status === 'sent') bumpSentToday(db, new Date(log.sentAt));
 }
 
 async function provisionMemberAccess(opts: {
@@ -206,12 +244,16 @@ async function processKiwifyEvent(
 
   const email = normalizeEmail(customer.email ?? payload.email);
   const name =
-    cleanText(customer.full_name ?? customer.first_name ?? customer.name ?? payload.name, 120) || 'Membro Kiwify';
+    cleanText(customer.full_name ?? customer.first_name ?? customer.name ?? payload.name, 120) ||
+    'Membro Kiwify';
   const orderId = cleanText(payload.order_id ?? payload.order_ref ?? '', 80);
   const productName = cleanText(product.product_name ?? payload.product_name ?? 'CongelaFit Premium', 120);
   const rawStatus = cleanText(payload.order_status ?? subscription.status ?? '', 40).toLowerCase();
   const subStatus = cleanText(subscription.status ?? '', 40).toLowerCase();
-  const eventType = cleanText(payload.webhook_event_type ?? payload.event ?? rawStatus ?? 'webhook', 60).toLowerCase();
+  const eventType = cleanText(
+    payload.webhook_event_type ?? payload.event ?? rawStatus ?? 'webhook',
+    60,
+  ).toLowerCase();
   const subscriptionId = cleanText(subscription.id ?? payload.subscription_id ?? '', 80);
   const nextPaymentAt = cleanText(subscription.next_payment ?? '', 60);
 
@@ -242,9 +284,13 @@ async function processKiwifyEvent(
 
   let targetStatus: MemberStatus | null = null;
   if (
-    ['order_approved', 'order_paid', 'subscription_renewed', 'compra_aprovada', 'assinatura_renovada'].includes(
-      eventType,
-    ) ||
+    [
+      'order_approved',
+      'order_paid',
+      'subscription_renewed',
+      'compra_aprovada',
+      'assinatura_renovada',
+    ].includes(eventType) ||
     ['paid', 'approved', 'completed', 'active'].includes(rawStatus)
   ) {
     targetStatus = 'active';
@@ -279,9 +325,14 @@ async function processKiwifyEvent(
   ) {
     targetStatus = 'canceled';
   } else if (
-    ['waiting_payment', 'boleto_gerado', 'pix_gerado', 'pix_created', 'billet_created', 'order_pending'].includes(
-      eventType,
-    ) ||
+    [
+      'waiting_payment',
+      'boleto_gerado',
+      'pix_gerado',
+      'pix_created',
+      'billet_created',
+      'order_pending',
+    ].includes(eventType) ||
     rawStatus === 'waiting_payment'
   ) {
     targetStatus = 'pending';
@@ -296,7 +347,8 @@ async function processKiwifyEvent(
     wasNonActive = existing.status !== 'active';
     if (existing.role !== 'admin' && targetStatus) {
       existing.status = targetStatus;
-      existing.suspendedReason = targetStatus === 'active' ? '' : suspensionReasonFor(targetStatus, eventType);
+      existing.suspendedReason =
+        targetStatus === 'active' ? '' : suspensionReasonFor(targetStatus, eventType);
     }
     if (name && (!existing.name || existing.name === 'Membro Kiwify')) existing.name = name;
     if (orderId) existing.kiwifyOrderId = orderId;
@@ -360,7 +412,8 @@ async function processKiwifyEvent(
         to: targetUser.email,
         name: targetUser.name,
         reason: targetUser.suspendedReason || 'Pagamento não identificado na Kiwify.',
-        checkoutUrl: db.settings.kiwifyCheckoutUrl || db.settings.officialSiteUrl || 'https://www.congelafit.com.br',
+        checkoutUrl:
+          db.settings.kiwifyCheckoutUrl || db.settings.officialSiteUrl || 'https://www.congelafit.com.br',
       });
       appendEmailLog(db, suspRes.log);
       saveDb(db);
@@ -389,6 +442,8 @@ async function startServer() {
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(applySecurityHeaders);
+  // Comprime JS, CSS e JSON (o catálogo de receitas tem ~540 KB): o app abre bem mais rápido no 4G.
+  app.use(compression());
   app.use(createBlockExtractorAndProbeMiddleware((ev) => userDb.recordSecurityEvent(ev)));
 
   app.get('/robots.txt', (_req, res) => {
@@ -421,12 +476,7 @@ async function startServer() {
     '/api',
     applyCorsPolicy(() => {
       const db = loadDb();
-      return [
-        db.settings.officialSiteUrl,
-        db.settings.appBaseUrl,
-        process.env.APP_URL,
-        process.env.SITE_URL,
-      ];
+      return [db.settings.officialSiteUrl, db.settings.appBaseUrl, process.env.APP_URL, process.env.SITE_URL];
     }),
   );
   app.use('/api', requireJsonMutationMiddleware);
@@ -453,6 +503,16 @@ async function startServer() {
     windowMs: 60_000,
     max: 60,
     message: 'Muitas sincronizações seguidas. Aguarde alguns segundos.',
+  });
+  const assistantLimiter = createRateLimiter({
+    windowMs: 60_000,
+    max: 8,
+    message: 'Muitas perguntas seguidas. Aguarde um instante.',
+  });
+  const aiAdminLimiter = createRateLimiter({
+    windowMs: 60_000,
+    max: 10,
+    message: 'Muitos testes seguidos. Aguarde um instante.',
   });
   const analyticsLimiter = createRateLimiter({
     windowMs: 60_000,
@@ -502,7 +562,8 @@ async function startServer() {
     if (lock.locked) {
       res.setHeader('Retry-After', String(lock.retryAfterSec));
       res.status(429).json({
-        error: 'Muitas tentativas incorretas para este acesso. Aguarde alguns minutos antes de tentar novamente.',
+        error:
+          'Muitas tentativas incorretas para este acesso. Aguarde alguns minutos antes de tentar novamente.',
       });
       return;
     }
@@ -516,7 +577,8 @@ async function startServer() {
     }
     if (user.status === 'pending') {
       res.status(403).json({
-        error: 'Seu pagamento na Kiwify ainda está aguardando confirmação. Assim que compensar, enviaremos sua senha por e-mail.',
+        error:
+          'Seu pagamento na Kiwify ainda está aguardando confirmação. Assim que compensar, enviaremos sua senha por e-mail.',
       });
       return;
     }
@@ -537,7 +599,8 @@ async function startServer() {
     if (user.needsPasswordSetup || !user.passwordHash) {
       res.status(409).json({
         code: 'NEEDS_PASSWORD_SETUP',
-        error: 'Compra confirmada! Como você ainda não tem senha definida, crie uma agora na aba "Primeiro acesso".',
+        error:
+          'Compra confirmada! Como você ainda não tem senha definida, crie uma agora na aba "Primeiro acesso".',
       });
       return;
     }
@@ -584,7 +647,8 @@ async function startServer() {
     const user = db.users.find((u) => u.email === email);
     if (!user) {
       res.status(404).json({
-        error: 'Nenhuma compra aprovada encontrada para este e-mail. Verifique se digitou o mesmo e-mail da Kiwify.',
+        error:
+          'Nenhuma compra aprovada encontrada para este e-mail. Verifique se digitou o mesmo e-mail da Kiwify.',
       });
       return;
     }
@@ -900,9 +964,16 @@ async function startServer() {
       products: db.affiliateProducts
         .slice()
         .sort((a, b) => (b.clicks ?? 0) - (a.clicks ?? 0))
-        .map((p) => ({ id: p.id, title: p.title, category: p.category, clicks: p.clicks ?? 0, active: p.active })),
+        .map((p) => ({
+          id: p.id,
+          title: p.title,
+          category: p.category,
+          clicks: p.clicks ?? 0,
+          active: p.active,
+        })),
       daily,
       featureAdoption: detailed.featureAdoption,
+      activation: detailed.activation,
       topActions: detailed.topActions,
       userInsights: detailed.userInsights,
       securityStats: detailed.securityStats,
@@ -1193,7 +1264,9 @@ async function startServer() {
     const db = loadDb();
     const cfg = resolveKiwifyApiConfig(db.settings, secret);
     if (!cfg.configured) {
-      res.status(400).json({ error: 'Preencha Client ID, Client Secret e Account ID da API da Kiwify e salve antes de testar.' });
+      res.status(400).json({
+        error: 'Preencha Client ID, Client Secret e Account ID da API da Kiwify e salve antes de testar.',
+      });
       return;
     }
     try {
@@ -1204,7 +1277,9 @@ async function startServer() {
         message: `Conexão autenticada com a API da Kiwify! (${sales.length} venda(s) recentes encontradas na primeira página).`,
       });
     } catch (err) {
-      res.status(502).json({ error: err instanceof Error ? err.message : 'Erro ao conectar na API da Kiwify.' });
+      res
+        .status(502)
+        .json({ error: err instanceof Error ? err.message : 'Erro ao conectar na API da Kiwify.' });
     }
   });
 
@@ -1212,7 +1287,9 @@ async function startServer() {
     const db = loadDb();
     const cfg = resolveKiwifyApiConfig(db.settings, secret);
     if (!cfg.configured) {
-      res.status(400).json({ error: 'Configure Client ID, Client Secret e Account ID da Kiwify para sincronizar vendas.' });
+      res.status(400).json({
+        error: 'Configure Client ID, Client Secret e Account ID da Kiwify para sincronizar vendas.',
+      });
       return;
     }
     try {
@@ -1256,7 +1333,9 @@ async function startServer() {
               if (prov.emailStatus === 'sent') emailsSent++;
             } else if (
               existing.role !== 'admin' &&
-              (sale.mappedStatus === 'suspended' || sale.mappedStatus === 'canceled' || sale.mappedStatus === 'refunded') &&
+              (sale.mappedStatus === 'suspended' ||
+                sale.mappedStatus === 'canceled' ||
+                sale.mappedStatus === 'refunded') &&
               prevStatus === 'active'
             ) {
               suspended++;
@@ -1303,7 +1382,9 @@ async function startServer() {
         message: `Sincronização concluída: ${totalProcessed} venda(s) analisada(s), ${activated} liberação(ões), ${suspended} suspensão(ões)/cancelamento(s), ${emailsSent} e-mail(s) enviado(s).`,
       });
     } catch (err) {
-      res.status(502).json({ error: err instanceof Error ? err.message : 'Erro ao sincronizar vendas da Kiwify.' });
+      res
+        .status(502)
+        .json({ error: err instanceof Error ? err.message : 'Erro ao sincronizar vendas da Kiwify.' });
     }
   });
 
@@ -1439,7 +1520,9 @@ async function startServer() {
       return;
     }
     if (target.role === 'admin') {
-      res.status(400).json({ error: 'Use a tela Mais -> Alterar senha para atualizar a senha do Administrador.' });
+      res
+        .status(400)
+        .json({ error: 'Use a tela Mais -> Alterar senha para atualizar a senha do Administrador.' });
       return;
     }
     if (req.body?.activate === true || target.status !== 'active') {
@@ -1686,6 +1769,261 @@ async function startServer() {
     db.affiliateProducts = db.affiliateProducts.filter((p) => p.id !== req.params.id);
     saveDb(db);
     res.json({ ok: true });
+  });
+
+  // ───────── Descadastro de avisos e lembretes (link assinado no rodapé do e-mail) ─────────
+  // Fora de /api de propósito: o "um clique" dos provedores de e-mail envia formulário, não JSON.
+  const unsubscribeLimiter = createRateLimiter({
+    windowMs: 10 * 60_000,
+    max: 30,
+    message: 'Muitas tentativas. Aguarde alguns minutos.',
+  });
+  app.get(UNSUBSCRIBE_PATH, unsubscribeLimiter, (req, res) => {
+    const token = typeof req.query.t === 'string' ? req.query.t : '';
+    res.setHeader('Cache-Control', 'no-store');
+    // GET só mostra a confirmação: leitores de e-mail que abrem links sozinhos não cancelam ninguém.
+    if (!verifyUnsubscribeToken(token, secret)) {
+      res.status(400).type('html').send(unsubscribeInvalidPage());
+      return;
+    }
+    res.type('html').send(unsubscribeConfirmPage(token));
+  });
+  app.post(UNSUBSCRIBE_PATH, unsubscribeLimiter, (req, res) => {
+    const token = typeof req.query.t === 'string' ? req.query.t : '';
+    res.setHeader('Cache-Control', 'no-store');
+    const userId = verifyUnsubscribeToken(token, secret);
+    if (!userId) {
+      res.status(400).type('html').send(unsubscribeInvalidPage());
+      return;
+    }
+    const db = loadDb();
+    const user = db.users.find((u) => u.id === userId);
+    if (user && !user.emailOptOut) {
+      user.emailOptOut = true;
+      user.emailOptOutAt = new Date().toISOString();
+      user.updatedAt = user.emailOptOutAt;
+      cancelJobs(db, {
+        ids: (db.emailQueue ?? [])
+          .filter((j) => j.userId === userId && j.status === 'pending')
+          .map((j) => j.id),
+        reason: 'A pessoa pediu para não receber estes e-mails.',
+      });
+      saveDb(db);
+    }
+    res.type('html').send(unsubscribeDonePage());
+  });
+
+  // ───────── Inteligência artificial (Admin → Inteligência artificial) e assistente dos membros ─────────
+  app.get('/api/admin/ai', requireAdmin, (_req, res) => {
+    const db = loadDb();
+    const usage = aiUsage(db, '', new Date());
+    res.json({ ...adminAiView(db.settings.ai, secret), usageToday: usage.total });
+  });
+
+  app.put('/api/admin/ai', requireAdmin, (req, res) => {
+    const db = loadDb();
+    const result = applyAiSettingsInput(db.settings.ai, req.body, secret);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    db.settings.ai = result.ai;
+    db.settings.updatedAt = new Date().toISOString();
+    saveDb(db);
+    res.json({
+      ok: true,
+      ...adminAiView(db.settings.ai, secret),
+      usageToday: aiUsage(db, '', new Date()).total,
+    });
+  });
+
+  app.post('/api/admin/ai/test', aiAdminLimiter, requireAdmin, async (req, res) => {
+    const db = loadDb();
+    const provider = isAiProvider(req.body?.provider)
+      ? req.body.provider
+      : resolveAiSettings(db.settings.ai).provider;
+    const result = await testAiConnection(db, secret, provider);
+    res.json(result);
+  });
+
+  app.get('/api/assistant/status', requireAuth, (req: AuthedRequest, res) => {
+    res.json(assistantStatus(loadDb(), req.user!.id, secret, new Date()));
+  });
+
+  app.post('/api/assistant/ask', assistantLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    const db = loadDb();
+    const result = await askAssistant(db, req.user!.id, req.body ?? {}, {
+      secret,
+      save: () => saveDb(db),
+      onError: (info) =>
+        console.error('[assistente]', info.provider, info.kind, info.status ?? '', info.detail ?? ''),
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error, code: result.code });
+      return;
+    }
+    res.json({ answer: result.answer, remaining: result.remaining, limit: result.limit });
+  });
+
+  // ───────── Fila de disparos organizados de e-mail (Admin → E-mail) ─────────
+  let queueOrigin = '';
+  let queueBusy = false;
+
+  async function queueTick(manual = false) {
+    if (queueBusy) return null;
+    queueBusy = true;
+    try {
+      const db = loadDb();
+      const now = new Date();
+      const cfg = resolveEmailConfig(db.settings, secret);
+      const settings = resolveQueueSettings(db.settings.emailQueue);
+      const builtWeek = userDb.getBuiltWeekUserIds();
+      let changed = false;
+      if (settings.activationEnabled && !settings.paused && cfg.provider !== 'outbox') {
+        const r = enqueueActivation(db, { users: db.users, builtWeek, now });
+        changed = r.added > 0;
+      }
+      const before = db.emailQueue?.length ?? 0;
+      pruneJobs(db, now);
+      if (changed || (db.emailQueue?.length ?? 0) !== before) saveDb(db);
+      const loginUrl = resolveLoginUrl(db.settings.appBaseUrl, queueOrigin || undefined);
+      return await runQueue(db, {
+        now,
+        provider: cfg.provider,
+        builtWeek,
+        manual,
+        persist: () => saveDb(db),
+        onLog: (log) => pushEmailLog(db, log),
+        send: async (job, user) => {
+          const r = await sendSimpleTemplateEmail({
+            type: job.type,
+            settings: db.settings,
+            secret,
+            to: user.email,
+            name: user.name,
+            loginUrl,
+            unsubscribeUrl: unsubscribeUrl(loginUrl, user.id, secret),
+          });
+          return { status: r.status, error: r.error, log: r.log };
+        },
+      });
+    } finally {
+      queueBusy = false;
+    }
+  }
+
+  if (process.env.EMAIL_QUEUE_DISABLED !== 'true') {
+    setInterval(() => {
+      void queueTick().catch((err) => {
+        console.error('[fila de e-mails]', err instanceof Error ? err.message : err);
+      });
+    }, 60_000).unref();
+  }
+
+  app.get('/api/admin/email/queue', requireAdmin, (req, res) => {
+    const db = loadDb();
+    queueOrigin = detectHostedOrigins(req).publicOrigin;
+    const now = new Date();
+    const cfg = resolveEmailConfig(db.settings, secret);
+    const builtWeek = userDb.getBuiltWeekUserIds();
+    const jobs = [...(db.emailQueue ?? [])];
+    const waiting = jobs
+      .filter((j) => j.status === 'pending')
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const done = jobs
+      .filter((j) => j.status !== 'pending')
+      .sort((a, b) => (b.sentAt ?? b.createdAt).localeCompare(a.sentAt ?? a.createdAt));
+    res.json({
+      settings: resolveQueueSettings(db.settings.emailQueue),
+      stats: queueStats(db, cfg.provider, now),
+      provider: cfg.provider,
+      appBaseUrlSet: Boolean(db.settings.appBaseUrl),
+      optedOut: db.users.filter((u) => u.role === 'member' && u.emailOptOut).length,
+      audiences: QUEUE_AUDIENCES.map((a) => ({
+        ...a,
+        count: audienceMembers(db.users, a.id, builtWeek).length,
+      })),
+      types: MANUAL_TYPES.map((t) => ({ type: t, label: EMAIL_TEMPLATE_META[t].label })),
+      jobs: [...waiting.slice(0, 100), ...done.slice(0, 60)].map((j) => ({
+        id: j.id,
+        to: j.to,
+        name: j.name,
+        type: j.type,
+        campaign: j.campaign,
+        status: j.status,
+        attempts: j.attempts,
+        createdAt: j.createdAt,
+        sentAt: j.sentAt ?? null,
+        nextTryAt: j.nextTryAt ?? null,
+        error: j.error ?? null,
+      })),
+    });
+  });
+
+  app.put('/api/admin/email/queue/settings', requireAdmin, (req, res) => {
+    const db = loadDb();
+    const current = resolveQueueSettings(db.settings.emailQueue);
+    const result = validateQueueSettingsInput(
+      req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {},
+      current,
+    );
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    db.settings.emailQueue = result.settings;
+    db.settings.updatedAt = new Date().toISOString();
+    saveDb(db);
+    res.json({ ok: true, settings: result.settings });
+  });
+
+  app.post('/api/admin/email/queue/enqueue', requireAdmin, (req, res) => {
+    const type = req.body?.type;
+    const audience = req.body?.audience as QueueAudience;
+    if (typeof type !== 'string' || !(MANUAL_TYPES as readonly string[]).includes(type)) {
+      res.status(400).json({ error: 'Escolha o e-mail que será disparado.' });
+      return;
+    }
+    if (!QUEUE_AUDIENCES.some((a) => a.id === audience)) {
+      res.status(400).json({ error: 'Escolha quem vai receber.' });
+      return;
+    }
+    const db = loadDb();
+    queueOrigin = detectHostedOrigins(req).publicOrigin;
+    const users = audienceMembers(db.users, audience, userDb.getBuiltWeekUserIds());
+    const label = EMAIL_TEMPLATE_META[type as keyof typeof EMAIL_TEMPLATE_META].label;
+    const r = enqueueJobs(db, {
+      users,
+      type: type as (typeof MANUAL_TYPES)[number],
+      campaign: `Manual · ${label}`,
+      now: new Date(),
+    });
+    saveDb(db);
+    res.json({ ok: true, audienceSize: users.length, ...r });
+  });
+
+  app.post('/api/admin/email/queue/cancel', requireAdmin, (req, res) => {
+    const ids = Array.isArray(req.body?.ids)
+      ? (req.body.ids as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, 1000)
+      : undefined;
+    if (req.body?.all !== true && !ids?.length) {
+      res.status(400).json({ error: 'Escolha o que cancelar.' });
+      return;
+    }
+    const db = loadDb();
+    const canceled = cancelJobs(db, { ids, all: req.body?.all === true });
+    saveDb(db);
+    res.json({ ok: true, canceled });
+  });
+
+  app.post('/api/admin/email/queue/run', requireAdmin, async (req, res) => {
+    queueOrigin = detectHostedOrigins(req).publicOrigin;
+    try {
+      const summary = await queueTick(true);
+      res.json({ ok: true, busy: summary === null, summary });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Falha ao processar a fila.' });
+    }
   });
 
   // ───────── Frontend Vite (dev) ou dist/ (produção) ─────────

@@ -30,6 +30,10 @@ export const EMAIL_TEMPLATE_TYPES: readonly EmailTemplateType[] = [
   'reactivated',
   'suspended',
   'test',
+  'announcement',
+  'activation_day1',
+  'activation_day3',
+  'activation_day6',
 ] as const;
 
 export function isEmailTemplateType(value: unknown): value is EmailTemplateType {
@@ -97,6 +101,58 @@ export const EMAIL_TEMPLATE_META: Record<
       { key: 'siteUrl', label: 'Site oficial' },
     ],
   },
+  announcement: {
+    label: 'Aviso / novidade (disparo organizado)',
+    description:
+      'Comunicado enviado pela fila de disparos do Admin (até o limite diário). Edite o texto antes de disparar.',
+    variables: [
+      { key: 'name', label: 'Nome do aluno' },
+      { key: 'loginUrl', label: 'Link do app' },
+      { key: 'startUrl', label: 'Link do primeiro acesso guiado' },
+      { key: 'unsubscribeUrl', label: 'Link para parar de receber estes e-mails' },
+      { key: 'logoUrl', label: 'Logo CongelaFit' },
+      { key: 'siteUrl', label: 'Site oficial' },
+    ],
+  },
+  activation_day1: {
+    label: 'Ativação · dia 1 (abrir o app)',
+    description:
+      'Lembrete automático para quem comprou há 1 dia e ainda não abriu o app. Só sai se a ativação automática estiver ligada.',
+    variables: [
+      { key: 'name', label: 'Nome do aluno' },
+      { key: 'loginUrl', label: 'Link do app' },
+      { key: 'startUrl', label: 'Link do primeiro acesso guiado' },
+      { key: 'unsubscribeUrl', label: 'Link para parar de receber estes e-mails' },
+      { key: 'logoUrl', label: 'Logo CongelaFit' },
+      { key: 'siteUrl', label: 'Site oficial' },
+    ],
+  },
+  activation_day3: {
+    label: 'Ativação · dia 3 (montar a primeira semana)',
+    description:
+      'Lembrete automático para quem comprou há 3 dias e ainda não montou a primeira semana de marmitas.',
+    variables: [
+      { key: 'name', label: 'Nome do aluno' },
+      { key: 'loginUrl', label: 'Link do app' },
+      { key: 'startUrl', label: 'Link do primeiro acesso guiado' },
+      { key: 'unsubscribeUrl', label: 'Link para parar de receber estes e-mails' },
+      { key: 'logoUrl', label: 'Logo CongelaFit' },
+      { key: 'siteUrl', label: 'Site oficial' },
+    ],
+  },
+  activation_day6: {
+    label: 'Ativação · dia 6 (última chamada)',
+    description:
+      'Lembrete automático para quem comprou há 6 dias e ainda não montou a primeira semana de marmitas.',
+    variables: [
+      { key: 'name', label: 'Nome do aluno' },
+      { key: 'loginUrl', label: 'Link do app' },
+      { key: 'startUrl', label: 'Link do primeiro acesso guiado' },
+      { key: 'unsubscribeUrl', label: 'Link para parar de receber estes e-mails' },
+      { key: 'logoUrl', label: 'Logo CongelaFit' },
+      { key: 'siteUrl', label: 'Site oficial' },
+    ],
+  },
 };
 
 let cachedLogoBuffer: Buffer | null | undefined;
@@ -151,7 +207,8 @@ export function resolveEmailConfig(settings: AppSettings, secret: string): Resol
   const resendApiKey = envResendKey || decryptSecret(settings.resendApiKeyEnc, secret);
 
   const fromName = (settings.emailFromName || 'CongelaFit Premium').trim();
-  const fromAddress = envFrom || (settings.emailFromAddress || '').trim() || smtpUser || 'no-reply@congelafit.com.br';
+  const fromAddress =
+    envFrom || (settings.emailFromAddress || '').trim() || smtpUser || 'no-reply@congelafit.com.br';
 
   const hasSmtp = Boolean(smtpHost && smtpUser && smtpPass);
   const hasResend = Boolean(resendApiKey && fromAddress);
@@ -261,8 +318,16 @@ export async function dispatchEmail(opts: {
   subject: string;
   html: string;
   text: string;
+  /** Avisos e lembretes: o Gmail e outros mostram "cancelar inscrição" ao lado do remetente. */
+  unsubscribeUrl?: string;
 }): Promise<EmailSendResult> {
   const cfg = resolveEmailConfig(opts.settings, opts.secret);
+  const listHeaders: Record<string, string> | undefined = opts.unsubscribeUrl
+    ? {
+        'List-Unsubscribe': `<${opts.unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      }
+    : undefined;
   const now = new Date().toISOString();
   const fromHeader = opts.settings.emailFromName
     ? `"${opts.settings.emailFromName.replace(/"/g, '')}" <${cfg.fromAddress}>`
@@ -296,6 +361,7 @@ export async function dispatchEmail(opts: {
         subject: opts.subject,
         html: preparedHtml,
         text: opts.text,
+        ...(listHeaders ? { headers: listHeaders } : {}),
       };
       if (logoBuffer) {
         payload.attachments = [
@@ -375,6 +441,7 @@ export async function dispatchEmail(opts: {
       subject: opts.subject,
       text: opts.text,
       html: preparedHtml,
+      headers: listHeaders,
       attachments: logoBuffer
         ? [
             {
@@ -417,6 +484,19 @@ export async function dispatchEmail(opts: {
 }
 
 type BadgeTone = 'ok' | 'info' | 'warn';
+
+/** Botão verde do e-mail; `hrefVar` é o nome da variável do modelo (ex.: startUrl). */
+function ctaButton(label: string, hrefVar: string): string {
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:22px 0 12px;">
+          <tr>
+            <td align="center" style="background-color:${BRAND_COLORS.green};border-radius:12px;">
+              <a href="{{${hrefVar}}}" style="display:inline-block;background-color:${BRAND_COLORS.green};color:${BRAND_COLORS.white};text-decoration:none;font-weight:700;font-size:15px;padding:14px 26px;border-radius:12px;">
+                ${label}
+              </a>
+            </td>
+          </tr>
+        </table>`;
+}
 
 function wrapTemplateShell(opts: {
   title: string;
@@ -653,6 +733,84 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
     return { subject, html };
   }
 
+  if (type === 'announcement') {
+    const subject = 'Novidade no CongelaFit Premium: Marmitas da semana';
+    const html = wrapTemplateShell({
+      title: subject,
+      preheader: 'Agora o app monta sua semana repetindo poucas receitas que congelam bem.',
+      badgeText: 'Novidade no app',
+      badgeTone: 'info',
+      heading: 'Marmitas da semana chegou ao app',
+      bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>!</p>
+        <p style="margin:0 0 14px;">Atualizamos o <strong>CongelaFit Premium</strong> para ficar ainda mais perto do “cozinhe uma vez e congele”:</p>
+        <div style="background-color:${BRAND_COLORS.leaf};border:1px solid #c5dfc7;border-radius:12px;padding:13px 16px;margin:16px 0;font-size:14px;line-height:1.6;color:${BRAND_COLORS.greenDeep};">
+          &bull; Escolha de 1 a 5 pratos que <strong>congelam bem</strong> e o app repete cada um pelos dias da semana.<br />
+          &bull; Veja <strong>quantas vezes cozinhar</strong> e quantas porções vão para o freezer.<br />
+          &bull; Uma <strong>lista de compras só</strong>, pronta para mandar no WhatsApp.
+        </div>
+        ${ctaButton('Montar minha semana &rarr;', 'startUrl')}
+        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Para não receber mais avisos como este, <a href="{{unsubscribeUrl}}" style="color:${BRAND_COLORS.muted};text-decoration:underline;">clique aqui</a>.</p>`,
+    });
+    return { subject, html };
+  }
+
+  if (type === 'activation_day1') {
+    const subject = 'Seu CongelaFit Premium está pronto para usar';
+    const html = wrapTemplateShell({
+      title: subject,
+      preheader: 'Abra o app, instale na tela inicial e escolha suas primeiras marmitas.',
+      badgeText: 'Primeiros passos',
+      badgeTone: 'ok',
+      heading: 'Abra o app e comece em 2 minutos',
+      bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>! Seu acesso ao <strong>CongelaFit Premium</strong> está liberado, mas ainda não vimos você por lá.</p>
+        <div style="background-color:${BRAND_COLORS.leaf};border:1px solid #c5dfc7;border-radius:12px;padding:13px 16px;margin:16px 0;font-size:14px;line-height:1.6;color:${BRAND_COLORS.greenDeep};">
+          <strong>Como começar:</strong><br />
+          1. Abra o app e entre com o e-mail e a senha que enviamos na compra.<br />
+          2. Adicione o app à tela inicial do celular.<br />
+          3. Toque em <strong>Começar agora</strong> e escolha 3 marmitas.
+        </div>
+        ${ctaButton('Abrir o app &rarr;', 'startUrl')}
+        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Não encontrou a senha? Na tela de entrada, use “Esqueci minha senha”. Se preferir não receber estes lembretes, <a href="{{unsubscribeUrl}}" style="color:${BRAND_COLORS.muted};text-decoration:underline;">clique aqui</a>.</p>`,
+    });
+    return { subject, html };
+  }
+
+  if (type === 'activation_day3') {
+    const subject = 'Monte sua primeira semana de marmitas em 2 minutos';
+    const html = wrapTemplateShell({
+      title: subject,
+      preheader: 'Escolha 3 pratos que congelam bem e leve a lista de compras no WhatsApp.',
+      badgeText: 'Sua primeira semana',
+      badgeTone: 'info',
+      heading: 'Sua primeira semana de marmitas',
+      bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>! O jeito mais rápido de usar o app é montar a primeira semana:</p>
+        <div style="background-color:${BRAND_COLORS.ice};border:1px solid ${BRAND_COLORS.line};border-left:4px solid ${BRAND_COLORS.blue};border-radius:12px;padding:13px 16px;margin:16px 0;font-size:14px;line-height:1.6;">
+          <strong>1.</strong> Escolha 3 pratos que congelam bem.<br />
+          <strong>2.</strong> Veja quantas vezes cozinhar e quanto sobra para o freezer.<br />
+          <strong>3.</strong> Mande a lista de compras para o seu WhatsApp.
+        </div>
+        ${ctaButton('Montar minha semana &rarr;', 'startUrl')}
+        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Se preferir não receber estes lembretes, <a href="{{unsubscribeUrl}}" style="color:${BRAND_COLORS.muted};text-decoration:underline;">clique aqui</a>.</p>`,
+    });
+    return { subject, html };
+  }
+
+  if (type === 'activation_day6') {
+    const subject = 'Sua semana de marmitas ainda está esperando por você';
+    const html = wrapTemplateShell({
+      title: subject,
+      preheader: 'Leva 2 minutos: escolha as marmitas, veja quanto cozinhar e leve a lista ao mercado.',
+      badgeText: 'Última lembrança',
+      badgeTone: 'ok',
+      heading: 'Falta só montar a sua primeira semana',
+      bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>! Você já tem tudo para cozinhar uma vez e congelar. Falta só escolher as marmitas da semana.</p>
+        <p style="margin:0 0 14px;">O app repete os pratos pelos dias, calcula quantas vezes cozinhar e monta <strong>uma lista de compras só</strong>. Leva cerca de 2 minutos.</p>
+        ${ctaButton('Montar minha semana &rarr;', 'startUrl')}
+        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Tem alguma dificuldade para usar? Responda este e-mail que a gente ajuda. Se preferir não receber estes lembretes, <a href="{{unsubscribeUrl}}" style="color:${BRAND_COLORS.muted};text-decoration:underline;">clique aqui</a>.</p>`,
+    });
+    return { subject, html };
+  }
+
   // welcome
   const subject = 'Bem-vindo(a) ao CongelaFit Premium! Seu acesso chegou';
   const html = wrapTemplateShell({
@@ -722,6 +880,19 @@ export interface TemplateInterpolationData {
   checkoutUrl?: string;
   officialSiteUrl?: string;
   logoSrc?: string;
+  /** Link assinado para parar de receber avisos e lembretes. */
+  unsubscribeUrl?: string;
+}
+
+/** Link do primeiro acesso guiado (/#/comecar), a partir do endereço do app. */
+function startUrlFrom(loginUrl: string): string {
+  try {
+    const u = new URL(loginUrl);
+    u.hash = '#/comecar';
+    return u.toString();
+  } catch {
+    return loginUrl;
+  }
 }
 
 export function renderEmailFromRaw(
@@ -734,6 +905,8 @@ export function renderEmailFromRaw(
   const loginUrl = safeHref(data.loginUrl || siteUrl);
   const checkoutUrl = safeHref(data.checkoutUrl || siteUrl);
   const logoUrl = safeLogoSrc(data.logoSrc, siteUrl);
+  const startUrl = startUrlFrom(loginUrl);
+  const unsubscribeUrl = safeHref(data.unsubscribeUrl || loginUrl);
 
   const rawTextVars: Record<string, string> = {
     name: data.name || 'Aluno(a)',
@@ -746,6 +919,8 @@ export function renderEmailFromRaw(
     checkoutUrl,
     siteUrl,
     logoUrl,
+    startUrl,
+    unsubscribeUrl,
   };
 
   const htmlVars: Record<string, string> = {
@@ -759,6 +934,8 @@ export function renderEmailFromRaw(
     checkoutUrl: escapeHtml(checkoutUrl),
     siteUrl: escapeHtml(siteUrl),
     logoUrl: escapeHtml(logoUrl),
+    startUrl: escapeHtml(startUrl),
+    unsubscribeUrl: escapeHtml(unsubscribeUrl),
   };
 
   const subject = rawSubject
@@ -1032,5 +1209,47 @@ export async function sendTestEmail(opts: {
     subject: rendered.subject,
     html: rendered.html,
     text: rendered.text,
+  });
+}
+
+/** Monta o e-mail de um modelo que só precisa de nome e link do app (avisos e lembretes de ativação). */
+export function buildSimpleTemplateEmail(opts: {
+  type: EmailTemplateType;
+  to: string;
+  name: string;
+  loginUrl: string;
+  settings: AppSettings;
+  unsubscribeUrl?: string;
+}): RenderedEmail {
+  const tpl = resolveTemplateSource(opts.type, opts.settings);
+  return renderEmailFromRaw(tpl.subject, tpl.html, {
+    name: opts.name,
+    email: opts.to,
+    loginUrl: opts.loginUrl,
+    officialSiteUrl: opts.settings.officialSiteUrl,
+    unsubscribeUrl: opts.unsubscribeUrl,
+  });
+}
+
+export async function sendSimpleTemplateEmail(opts: {
+  type: EmailTemplateType;
+  settings: AppSettings;
+  secret: string;
+  to: string;
+  name: string;
+  loginUrl: string;
+  unsubscribeUrl?: string;
+}): Promise<EmailSendResult> {
+  const rendered = buildSimpleTemplateEmail(opts);
+  return dispatchEmail({
+    settings: opts.settings,
+    secret: opts.secret,
+    to: opts.to,
+    name: opts.name,
+    type: opts.type,
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+    unsubscribeUrl: opts.unsubscribeUrl,
   });
 }
