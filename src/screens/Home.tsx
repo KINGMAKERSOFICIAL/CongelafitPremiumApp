@@ -6,6 +6,7 @@ import { RecipeCard } from '../components/RecipeCard';
 import { RECIPES, getRecipe } from '../data';
 import { WEEKDAYS, fmtDM, weekdayIndex } from '../lib/dates';
 import { STATUS_LABEL, sortFifo, statusOf, statusText, summarize, unitText } from '../lib/freezer';
+import { useAssistantStatus } from '../lib/assistant';
 import { useFreezer, usePlan, useShopLines, useToday } from '../lib/hooks';
 import { needsFirstWeek } from '../lib/marmitas';
 import { SLOTS, recipesIn } from '../lib/planner';
@@ -13,6 +14,7 @@ import { achievements, nextStep, planStreak, weekProgress } from '../lib/progres
 import { useFavorites } from '../lib/store';
 import type { Recipe } from '../types';
 
+const ASK_SHORTCUT = { to: '/assistente', label: 'Perguntar', icon: 'spark' };
 const SHORTCUTS = [
   { to: '/buscar', label: 'Buscar', icon: 'search' },
   { to: '/favoritos', label: 'Favoritas', icon: 'heart' },
@@ -25,6 +27,7 @@ export function Home() {
   const { plan } = usePlan();
   const shop = useShopLines();
   const fav = useFavorites();
+  const { status: ai } = useAssistantStatus();
 
   const sum = summarize(items, today);
   const next = useMemo(() => sortFifo(items).slice(0, 3), [items]);
@@ -230,7 +233,7 @@ export function Home() {
       </div>
 
       <ul className="shortcuts" aria-label="Atalhos">
-        {SHORTCUTS.map((s) => (
+        {(ai?.enabled ? [ASK_SHORTCUT, ...SHORTCUTS] : SHORTCUTS).map((s) => (
           <li key={s.to}>
             <Link to={s.to} className="card shortcut">
               <Icon name={s.icon} size={22} />

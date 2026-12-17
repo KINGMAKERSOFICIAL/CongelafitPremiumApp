@@ -3,6 +3,7 @@ import { HashRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { About } from './screens/About';
 import { Affiliate } from './screens/Affiliate';
+import { Assistant } from './screens/Assistant';
 import { Backup } from './screens/Backup';
 import { Browse } from './screens/Browse';
 import { Category } from './screens/Category';
@@ -38,6 +39,7 @@ export default function AuthenticatedApp() {
           <Route path="freezer/novo" element={<FreezerForm />} />
           <Route path="freezer/editar/:id" element={<FreezerForm />} />
           <Route path="freezer/etiqueta/:id" element={<Label />} />
+          <Route path="assistente" element={<Assistant />} />
           <Route path="comecar" element={<Start />} />
           <Route path="planner" element={<Planner />} />
           <Route path="compras" element={<Shopping />} />

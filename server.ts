@@ -17,6 +17,8 @@ import {
   verifyPassword,
   type AuthedRequest,
 } from './server/auth.ts';
+import { adminAiView, aiUsage, applyAiSettingsInput, isAiProvider, resolveAiSettings } from './server/ai.ts';
+import { askAssistant, assistantStatus, testAiConnection } from './server/assistant.ts';
 import { fetchKiwifyOAuthToken, fetchKiwifySalesPage, resolveKiwifyApiConfig } from './server/kiwifyApi.ts';
 import {
   MANUAL_TYPES,
@@ -501,6 +503,16 @@ async function startServer() {
     windowMs: 60_000,
     max: 60,
     message: 'Muitas sincronizações seguidas. Aguarde alguns segundos.',
+  });
+  const assistantLimiter = createRateLimiter({
+    windowMs: 60_000,
+    max: 8,
+    message: 'Muitas perguntas seguidas. Aguarde um instante.',
+  });
+  const aiAdminLimiter = createRateLimiter({
+    windowMs: 60_000,
+    max: 10,
+    message: 'Muitos testes seguidos. Aguarde um instante.',
   });
   const analyticsLimiter = createRateLimiter({
     windowMs: 60_000,
@@ -1799,6 +1811,58 @@ async function startServer() {
       saveDb(db);
     }
     res.type('html').send(unsubscribeDonePage());
+  });
+
+  // ───────── Inteligência artificial (Admin → Inteligência artificial) e assistente dos membros ─────────
+  app.get('/api/admin/ai', requireAdmin, (_req, res) => {
+    const db = loadDb();
+    const usage = aiUsage(db, '', new Date());
+    res.json({ ...adminAiView(db.settings.ai, secret), usageToday: usage.total });
+  });
+
+  app.put('/api/admin/ai', requireAdmin, (req, res) => {
+    const db = loadDb();
+    const result = applyAiSettingsInput(db.settings.ai, req.body, secret);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    db.settings.ai = result.ai;
+    db.settings.updatedAt = new Date().toISOString();
+    saveDb(db);
+    res.json({
+      ok: true,
+      ...adminAiView(db.settings.ai, secret),
+      usageToday: aiUsage(db, '', new Date()).total,
+    });
+  });
+
+  app.post('/api/admin/ai/test', aiAdminLimiter, requireAdmin, async (req, res) => {
+    const db = loadDb();
+    const provider = isAiProvider(req.body?.provider)
+      ? req.body.provider
+      : resolveAiSettings(db.settings.ai).provider;
+    const result = await testAiConnection(db, secret, provider);
+    res.json(result);
+  });
+
+  app.get('/api/assistant/status', requireAuth, (req: AuthedRequest, res) => {
+    res.json(assistantStatus(loadDb(), req.user!.id, secret, new Date()));
+  });
+
+  app.post('/api/assistant/ask', assistantLimiter, requireAuth, async (req: AuthedRequest, res) => {
+    const db = loadDb();
+    const result = await askAssistant(db, req.user!.id, req.body ?? {}, {
+      secret,
+      save: () => saveDb(db),
+      onError: (info) =>
+        console.error('[assistente]', info.provider, info.kind, info.status ?? '', info.detail ?? ''),
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error, code: result.code });
+      return;
+    }
+    res.json({ answer: result.answer, remaining: result.remaining, limit: result.limit });
   });
 
   // ───────── Fila de disparos organizados de e-mail (Admin → E-mail) ─────────

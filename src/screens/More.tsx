@@ -3,8 +3,16 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { PasswordInput } from '../components/PasswordInput';
 import { Sheet } from '../components/Sheet';
+import { useAssistantStatus } from '../lib/assistant';
 import { useAuth } from '../lib/auth';
 import { toast } from '../lib/toast';
+
+const ASSISTANT_ITEM = {
+  to: '/assistente',
+  icon: 'spark',
+  title: 'Pergunte ao CongelaFit',
+  text: 'Tire dúvidas sobre congelar, validade e o que cozinhar com o que você tem.',
+};
 
 const ITEMS = [
   {
@@ -48,6 +56,7 @@ const ITEMS = [
 
 export function More() {
   const { user, config, logout, changePassword } = useAuth();
+  const { status: ai } = useAssistantStatus();
   const siteUrl = config.officialSiteUrl || 'https://www.congelafit.com.br';
   const siteHost = siteUrl.replace(/^https?:\/\//, '').replace(/\/+$/, '');
   const [passOpen, setPassOpen] = useState(false);
@@ -92,7 +101,9 @@ export function More() {
             </span>
             <div>
               <h2>Painel do Administrador</h2>
-              <p>Análises de uso, Webhook da Kiwify, trocar imagens das receitas e gerenciar links afiliados.</p>
+              <p>
+                Análises de uso, Webhook da Kiwify, trocar imagens das receitas e gerenciar links afiliados.
+              </p>
             </div>
             <Icon name="arrow" size={18} />
           </Link>
@@ -100,7 +111,7 @@ export function More() {
       )}
 
       <ul className="guide-grid">
-        {ITEMS.map((i) => (
+        {(ai?.enabled ? [ASSISTANT_ITEM, ...ITEMS] : ITEMS).map((i) => (
           <li key={i.to}>
             <Link to={i.to} className="card guide-card">
               <span className="guide-ico">

@@ -2013,13 +2013,8 @@ h3 {
   margin: 14px 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 10px;
-}
-@media (min-width: 560px) {
-  .shortcuts {
-    grid-template-columns: repeat(3, 1fr);
-  }
 }
 .shortcut {
   display: flex;
@@ -4082,4 +4077,138 @@ body.cf-veil .veil {
 }
 .crash .btn {
   justify-content: center;
+}
+
+/* ───────── Admin → Inteligência artificial ───────── */
+.ai-prov {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+  min-width: 0;
+}
+.ai-prov.on {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--ice2);
+}
+.ai-prov-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ai-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.ai-radio input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.ai-prov-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ───────── Pergunte ao CongelaFit ───────── */
+.chat-page {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.chat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chat-log {
+  display: grid;
+  gap: 10px;
+  min-height: 80px;
+}
+.bubble {
+  max-width: 92%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.bubble.user {
+  justify-self: end;
+  background: var(--blue-deep);
+  border-color: var(--blue-deep);
+  color: var(--white);
+  border-bottom-right-radius: 4px;
+}
+.bubble.assistant {
+  justify-self: start;
+  border-bottom-left-radius: 4px;
+}
+.bubble.err {
+  background: #fde1de;
+  border-color: #f2b8b2;
+  color: #9c1f17;
+}
+.bubble-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.chat-form {
+  position: sticky;
+  bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px) + 8px);
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+}
+.chat-input {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.chat-input textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  max-height: 120px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--ice);
+  field-sizing: content;
+}
+.chat-input textarea:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.chat-input .btn {
+  flex: none;
+  padding-inline: 14px;
+}
+.chat-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
 }

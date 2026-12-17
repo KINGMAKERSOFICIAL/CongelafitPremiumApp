@@ -159,6 +159,8 @@ export interface AppSettings {
   sendSuspensionEmail?: boolean;
   emailTemplates?: Partial<Record<EmailTemplateType, EmailTemplateOverride>>;
   emailQueue?: Partial<EmailQueueSettings>;
+  /** IA configurável pelo Admin (chaves criptografadas; ver server/ai.ts). */
+  ai?: Partial<import('./ai.ts').AiSettings>;
   updatedAt: string;
 }
 
@@ -180,5 +182,7 @@ export interface Database {
   emailQueue?: EmailJob[];
   /** E-mails enviados por dia (dia de Brasília → quantidade), de todos os tipos. */
   emailSentByDay?: Record<string, number>;
+  /** Perguntas ao assistente por dia (dia de Brasília → id da pessoa → quantidade). */
+  aiUsageByDay?: Record<string, Record<string, number>>;
   analytics: AnalyticsData;
 }

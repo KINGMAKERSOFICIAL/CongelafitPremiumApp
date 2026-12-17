@@ -35,6 +35,17 @@ Vale para **todos os perfis** (admin e membros); só o painel de e-mails e a mé
 - **Fila de e-mails** (Admin → Kiwify/E-mail): até **90 por dia** (padrão; teto 500), janela 8h–20h, espalhado, com pausa, 3 tentativas e cota por dia de Brasília (`server/emailQueue.ts`). **Ativação automática** (dia 1, 3 e 6) vem **desligada**; só liga no painel. Os e-mails de aviso e ativação têm **link de descadastro** assinado (`server/unsubscribe.ts`, rota pública `/email/descadastrar`) e cabeçalho `List-Unsubscribe`. Sem Resend/SMTP configurado a fila fica parada e nada é enviado.
 - Variáveis: `EMAIL_QUEUE_DISABLED=true` desliga o ciclo de envio (útil em testes).
 
+## Assistente "Pergunte ao CongelaFit" e IA configurável (dez/2026)
+
+Vale para **todos os perfis**: assim que o Admin liga e configura uma IA, membros e admin veem o atalho **Perguntar** na Home e o item no menu **Mais** (`/assistente`). Desligado, ninguém vê nada.
+
+- **Admin → Inteligência artificial**: liga/desliga o assistente, escolhe a IA (**Gemini, OpenAI, Anthropic** ou qualquer **compatível com OpenAI**: OpenRouter, Groq, DeepSeek…), cola a chave, define o modelo, limites por dia e tem o botão **Testar conexão**. Os nomes de modelo mudam com o tempo, então o modelo é um campo editável (Gemini vem com `gemini-3.5-flash-lite` como sugestão).
+- **A chave fica só no servidor**, criptografada (mesmo mecanismo do segredo da Kiwify/Resend). A tela só recebe "tem chave" e os 4 últimos caracteres; a chave vai ao provedor em cabeçalho, nunca no endereço. Também pode vir de variável de ambiente (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `AI_COMPATIBLE_API_KEY`), que tem prioridade.
+- **Controle de custo**: perguntas por pessoa por dia (padrão 20) e total por dia (padrão 500), contadas pelo dia de Brasília. Se a IA falhar, a pergunta é devolvida ao limite. Mais um limite de 8 perguntas por minuto por pessoa.
+- **Privacidade**: o aparelho monta um resumo curto (freezer, cardápio da semana e receitas citadas na pergunta: nome, kcal e como congelar, **sem o passo a passo**) e envia junto da pergunta. E-mail e dados da conta não vão. O servidor **não guarda perguntas nem respostas**, só o contador do dia. No plano gratuito do Gemini o Google pode usar o conteúdo para melhorar produtos; para uso com clientes, ative o faturamento no AI Studio.
+- Endereço da IA "compatível" aceita só `https://` de site público (sem localhost, IP ou rede interna), porque quem chama é o servidor.
+- Código: `server/ai.ts` (provedores, chave, cota), `server/assistant.ts` (regras da conversa e instruções da IA), rotas `GET/PUT /api/admin/ai`, `POST /api/admin/ai/test`, `GET /api/assistant/status`, `POST /api/assistant/ask`; no app `src/lib/assistantContext.ts`, `src/screens/Assistant.tsx` e `src/screens/AdminAi.tsx`.
+
 ## Validade no freezer: estimativas a validar
 
 Os prazos são de **qualidade** (sabor e textura) a −18 °C, não de segurança. Para cada categoria foi usado o **menor limite superior** entre as tabelas do USDA FSIS, do FoodSafety.gov e de extensões universitárias, ou seja, de propósito conservador. Exceções por nome de receita (maionese, vinagrete, pesto, patês…) estão em `src/lib/freezer.ts`. **São estimativas a validar com a nutricionista**; cada item do freezer permite ajustar o prazo. As fontes estão listadas em **Guias → Validade no freezer**.

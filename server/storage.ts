@@ -51,6 +51,7 @@ function defaultDatabase(): Database {
     emailLogs: [],
     emailQueue: [],
     emailSentByDay: {},
+    aiUsageByDay: {},
     analytics: {
       totalLogins: 0,
       recipeViews: {},
@@ -118,6 +119,8 @@ export function loadDb(): Database {
         emailQueue: Array.isArray(parsed.emailQueue) ? parsed.emailQueue : [],
         emailSentByDay:
           parsed.emailSentByDay && typeof parsed.emailSentByDay === 'object' ? parsed.emailSentByDay : {},
+        aiUsageByDay:
+          parsed.aiUsageByDay && typeof parsed.aiUsageByDay === 'object' ? parsed.aiUsageByDay : {},
         analytics: {
           totalLogins: parsed.analytics?.totalLogins ?? 0,
           recipeViews: parsed.analytics?.recipeViews ?? {},
