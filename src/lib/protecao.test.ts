@@ -9,6 +9,7 @@ import {
   shoppingInviteFooter,
 } from './invite';
 import { classifyBlockedShortcut } from './protect';
+import { homeScreenDirectionMessage } from './pwa';
 import { aggregate, groupBySection, shareText } from './shopping';
 import { buildShoppingPdf, pdfText } from './shoppingPdf';
 
@@ -145,5 +146,14 @@ describe('PDF da lista de compras', () => {
     const done = new Set(lines.map((l) => l.key));
     const blob = await buildShoppingPdf(groupBySection(lines), done);
     expect(blob.size).toBeGreaterThan(3000);
+  });
+});
+
+describe('direcionamento de instalação na Tela de Início', () => {
+  it('direciona iPhone e Android para Adicionar à Tela de Início', () => {
+    expect(homeScreenDirectionMessage('ios', true)).toContain('Adicionar à Tela de Início');
+    expect(homeScreenDirectionMessage('ios', false)).toContain('Adicionar à Tela de Início');
+    expect(homeScreenDirectionMessage('android')).toContain('Adicionar à tela inicial');
+    expect(homeScreenDirectionMessage('desktop')).toContain('Adicionar à tela inicial');
   });
 });

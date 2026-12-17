@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { usePWAInstall } from '../lib/pwa';
+import { homeScreenDirectionMessage, usePWAInstall, type InstallPlatform } from '../lib/pwa';
 import { toast } from '../lib/toast';
 import { Icon } from './Icon';
 
@@ -7,22 +7,24 @@ type Variant = 'topbar' | 'home' | 'login';
 const DISMISS_KEY = 'cf_install_prompt_dismissed';
 
 async function triggerDirectInstall(
+  platform: InstallPlatform,
   canNativeInstall: boolean,
   installNative: () => Promise<'accepted' | 'dismissed' | 'unavailable'>,
 ): Promise<void> {
   if (canNativeInstall) {
     const outcome = await installNative();
     if (outcome === 'accepted') {
-      toast('Aplicativo CongelaFit adicionado à tela inicial!');
+      toast('Aplicativo CongelaFit adicionado à Tela de Início!');
     }
     return;
   }
 
-  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+  if (platform === 'ios' && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    toast(homeScreenDirectionMessage('ios', true));
     try {
       await navigator.share({
         title: 'CongelaFit Premium',
-        url: window.location.origin,
+        url: window.location.href,
       });
       return;
     } catch (err) {
@@ -30,15 +32,15 @@ async function triggerDirectInstall(
     }
   }
 
-  toast('Instalação direta indisponível neste navegador ou janela.');
+  toast(homeScreenDirectionMessage(platform, false));
 }
 
 export function InstallAppButton({ variant = 'topbar' }: { variant?: Variant }) {
-  const { isInstalled, canNativeInstall, installNative } = usePWAInstall();
+  const { platform, isInstalled, canNativeInstall, installNative } = usePWAInstall();
 
   if (isInstalled) return null;
 
-  const onTrigger = () => void triggerDirectInstall(canNativeInstall, installNative);
+  const onTrigger = () => void triggerDirectInstall(platform, canNativeInstall, installNative);
 
   if (variant === 'topbar') {
     return (
@@ -88,8 +90,7 @@ export function InstallAutoPrompt() {
     }
   });
 
-  const canUseShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
-  const shouldShow = !isInstalled && !dismissed && (canNativeInstall || (platform !== 'desktop' && canUseShare));
+  const shouldShow = !isInstalled && !dismissed && (canNativeInstall || platform !== 'desktop');
 
   if (!shouldShow) return null;
 
@@ -107,12 +108,12 @@ export function InstallAutoPrompt() {
       <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width={38} height={38} />
       <div className="install-auto-txt">
         <b>CongelaFit Premium</b>
-        <span>Adicionar à tela inicial</span>
+        <span>Adicionar à Tela de Início</span>
       </div>
       <button
         type="button"
         className="btn sm"
-        onClick={() => void triggerDirectInstall(canNativeInstall, installNative)}
+        onClick={() => void triggerDirectInstall(platform, canNativeInstall, installNative)}
       >
         <Icon name="download" size={15} /> Instalar
       </button>

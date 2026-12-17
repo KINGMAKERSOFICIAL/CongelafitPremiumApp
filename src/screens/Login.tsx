@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Icon } from '../components/Icon';
 import { InstallAppButton } from '../components/InstallAppButton';
 import { PasswordInput } from '../components/PasswordInput';
+import { Toasts } from '../components/Toasts';
 import { ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { PURCHASE_URL } from '../lib/invite';
@@ -247,6 +248,7 @@ export function Login() {
           </a>
         </div>
       </div>
+      <Toasts />
     </div>
   );
 }

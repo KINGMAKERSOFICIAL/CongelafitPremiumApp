@@ -106,3 +106,15 @@ export function usePWAInstall() {
     installNative,
   };
 }
+
+export function homeScreenDirectionMessage(platform: InstallPlatform, hasNativeShare = false): string {
+  if (platform === 'ios') {
+    return hasNativeShare
+      ? 'No menu que abriu no iPhone, toque em "Adicionar à Tela de Início".'
+      : 'No Safari do iPhone, toque em Compartilhar e depois em "Adicionar à Tela de Início".';
+  }
+  if (platform === 'android') {
+    return 'No menu (⋮) do navegador no Android, toque em "Adicionar à tela inicial".';
+  }
+  return 'Use o ícone de instalar na barra de endereço ou o menu → "Adicionar à tela inicial".';
+}
