@@ -113,25 +113,28 @@ export function Freezer() {
         </div>
       </header>
 
-      <ul className="stats-row four" aria-label="Resumo do freezer">
-        <li className="stat dark">
-          <span className="lab">Itens</span>
-          <b>{sum.items}</b>
-          <span className="sub">{sum.portions} porções no total</span>
-        </li>
-        <li className="stat">
-          <span className="lab">No prazo</span>
-          <b>{sum.items - sum.soon - sum.expired}</b>
-        </li>
-        <li className={`stat ${sum.soon ? 'warn' : ''}`}>
-          <span className="lab">Consumir logo</span>
-          <b>{sum.soon}</b>
-        </li>
-        <li className={`stat ${sum.expired ? 'bad' : ''}`}>
-          <span className="lab">Passou do prazo</span>
-          <b>{sum.expired}</b>
-        </li>
-      </ul>
+      {/* Os quatro totais só aparecem quando há algo no freezer: vazio, eram quatro zeros. */}
+      {items.length > 0 && (
+        <ul className="stats-row four" aria-label="Resumo do freezer">
+          <li className="stat dark">
+            <span className="lab">Itens</span>
+            <b>{sum.items}</b>
+            <span className="sub">{sum.portions} porções no total</span>
+          </li>
+          <li className="stat">
+            <span className="lab">No prazo</span>
+            <b>{sum.items - sum.soon - sum.expired}</b>
+          </li>
+          <li className={`stat ${sum.soon ? 'warn' : ''}`}>
+            <span className="lab">Consumir logo</span>
+            <b>{sum.soon}</b>
+          </li>
+          <li className={`stat ${sum.expired ? 'bad' : ''}`}>
+            <span className="lab">Passou do prazo</span>
+            <b>{sum.expired}</b>
+          </li>
+        </ul>
+      )}
 
       {items.length > 0 && (
         <div className="chips filters" role="group" aria-label="Filtrar">
