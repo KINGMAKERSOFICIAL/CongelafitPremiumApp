@@ -9,8 +9,10 @@ import {
   batchesFor,
   clampPeople,
   fillMarmitas,
+  firstWeek,
   isMarmita,
   marmitaCandidates,
+  needsFirstWeek,
   suggestMarmitas,
   swapMarmita,
 } from './marmitas';
@@ -191,5 +193,23 @@ describe('cardápio automático: só o que congela bem', () => {
         }
       }
     }
+  });
+});
+
+describe('primeiro acesso guiado', () => {
+  it('usa a semana atual quando ainda restam 3 dias ou mais', () => {
+    expect(firstWeek('2026-11-16')).toEqual({ weekStart: '2026-11-16', fromDate: '2026-11-16' }); // segunda
+    expect(firstWeek('2026-11-19')).toEqual({ weekStart: '2026-11-16', fromDate: '2026-11-19' }); // quinta: qui, sex, sáb, dom
+  });
+
+  it('pula para a próxima semana quando restam só 1 ou 2 dias', () => {
+    expect(firstWeek('2026-11-22')).toEqual({ weekStart: '2026-11-23' }); // domingo
+    expect(firstWeek('2026-11-21')).toEqual({ weekStart: '2026-11-23' }); // sábado
+  });
+
+  it('só oferece o primeiro cardápio a quem ainda não planejou nem montou lista', () => {
+    expect(needsFirstWeek({}, 0)).toBe(true);
+    expect(needsFirstWeek({ [W]: { almoco: ['a'] } }, 0)).toBe(false);
+    expect(needsFirstWeek({}, 2)).toBe(false);
   });
 });

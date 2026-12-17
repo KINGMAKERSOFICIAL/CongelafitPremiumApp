@@ -34,7 +34,6 @@ export function MarmitasSheet({
   fromDate,
   people,
   onPeople,
-  onBuilt,
 }: {
   open: boolean;
   onClose: () => void;
@@ -43,36 +42,48 @@ export function MarmitasSheet({
   fromDate?: string;
   people: number;
   onPeople: (n: number) => void;
-  onBuilt?: () => void;
 }) {
   return (
     <Sheet open={open} onClose={onClose} title="Marmitas da semana" wide>
-      <Body
-        onClose={onClose}
+      <MarmitasBuilder
         weekStart={weekStart}
         fromDate={fromDate}
         people={people}
         onPeople={onPeople}
-        onBuilt={onBuilt}
+        onCancel={onClose}
+        onBuilt={(r) => {
+          onClose();
+          toast(`Semana montada: ${r.meals} refeições e uma lista de compras só.`, {
+            to: '/compras',
+            linkLabel: 'Ver lista',
+          });
+        }}
       />
     </Sheet>
   );
 }
 
-function Body({
-  onClose,
+export interface BuiltResult {
+  meals: number;
+  recipes: number;
+}
+
+/** O passo a passo das marmitas. Usado na janela do Planner e na tela de primeiro acesso. */
+export function MarmitasBuilder({
   weekStart,
   fromDate,
   people,
   onPeople,
   onBuilt,
+  onCancel,
 }: {
-  onClose: () => void;
   weekStart: string;
   fromDate?: string;
   people: number;
   onPeople: (n: number) => void;
-  onBuilt?: () => void;
+  onBuilt: (r: BuiltResult) => void;
+  /** Sem isto o botão "Cancelar" não aparece. */
+  onCancel?: () => void;
 }) {
   const { plan, set } = usePlan();
   const shop = useShop();
@@ -132,12 +143,7 @@ function Body({
     shop.setRec((cur) => preview.lines.reduce((acc, l) => ensureShopRecipe(acc, l.id, l.batches), cur));
     trackEvent('week_built', 'marmitas', `${picks.length} receitas, ${preview.meals} refeições, ${people} pessoas`);
     trackEvent('shopping_update', weekStart, `Lista das marmitas (${picks.length} receitas)`);
-    onBuilt?.();
-    onClose();
-    toast(`Semana montada: ${preview.meals} refeições e uma lista de compras só.`, {
-      to: '/compras',
-      linkLabel: 'Ver lista',
-    });
+    onBuilt({ meals: preview.meals, recipes: picks.length });
   };
 
   return (
@@ -253,9 +259,11 @@ function Body({
       </section>
 
       <div className="sheet-actions">
-        <button type="button" className="btn ghost" onClick={onClose}>
-          Cancelar
-        </button>
+        {onCancel && (
+          <button type="button" className="btn ghost" onClick={onCancel}>
+            Cancelar
+          </button>
+        )}
         <button type="button" className="btn" onClick={build} disabled={!picks.length || preview.meals === 0}>
           <Icon name="snow" size={18} /> Montar semana e lista
         </button>

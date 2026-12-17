@@ -113,6 +113,14 @@ interface AnalyticsPayload {
     usersCount: number;
     totalUsers: number;
   }>;
+  activation?: {
+    activeMembers: number;
+    neverLoggedIn: number;
+    builtWeek: number;
+    builtWithin7Days: number;
+    missedWindow: number;
+    pctWithin7Days: number | null;
+  };
   topActions?: Array<{
     type: string;
     label: string;
@@ -428,6 +436,7 @@ function AnalyticsTab() {
   const s = data.summary;
   const featureAdoption = data.featureAdoption ?? [];
   const topActions = data.topActions ?? [];
+  const act = data.activation;
 
   return (
     <div className="stack">
@@ -486,6 +495,49 @@ function AnalyticsTab() {
           </small>
         </div>
       </div>
+
+      {act && (
+        <section className="card pad-card" aria-labelledby="act-t">
+          <h2 id="act-t">Ativação: quem montou a primeira semana</h2>
+          <p className="small">
+            Dos compradores com acesso ativo, quantos montaram a primeira semana de marmitas (ou o
+            cardápio) em até 7 dias depois da compra. Vale para todos os membros.
+          </p>
+          {act.activeMembers === 0 ? (
+            <p className="small">Ainda não há compradores com acesso ativo.</p>
+          ) : (
+            <>
+              <p className="activation-big">
+                <b>{act.pctWithin7Days ?? 0}%</b> em até 7 dias
+                <span>
+                  {act.builtWithin7Days} de {act.activeMembers}
+                </span>
+              </p>
+              <ul className="dash-list">
+                <li>
+                  <div>
+                    <b>Já montaram a semana (qualquer prazo)</b>
+                  </div>
+                  <span className="pill ok">{act.builtWeek}</span>
+                </li>
+                <li>
+                  <div>
+                    <b>Passaram de 7 dias sem montar</b>
+                    <small>Candidatos à mensagem de ativação</small>
+                  </div>
+                  <span className={`pill ${act.missedWindow ? 'soon' : 'ok'}`}>{act.missedWindow}</span>
+                </li>
+                <li>
+                  <div>
+                    <b>Nunca entraram no app</b>
+                  </div>
+                  <span className={`pill ${act.neverLoggedIn ? 'expired' : 'ok'}`}>{act.neverLoggedIn}</span>
+                </li>
+              </ul>
+            </>
+          )}
+        </section>
+      )}
 
       <div className="admin-two">
         <section className="card pad-card">

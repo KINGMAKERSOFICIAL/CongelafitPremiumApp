@@ -3,6 +3,7 @@
  * pelos dias da semana e calcula quantas vezes cozinhar. É o "cozinhe uma vez e congele".
  * Funções puras: quem guarda o plano e a lista de compras são os hooks.
  */
+import { addDays, startOfWeek, weekdayIndex } from './dates';
 import { freezeRuleFor } from './freezer';
 import { addTo, hash, isMealMain, mulberry32, recipesIn, weekDays, type Plan, type Slot } from './planner';
 import type { Recipe, Rende } from '../types';
@@ -188,4 +189,19 @@ export function batchPlan(
     out.push({ id, title: r.title, meals, portions, batches, spare: Math.max(0, batches * per - portions) });
   }
   return out.sort((a, b) => b.batches - a.batches || b.meals - a.meals || a.title.localeCompare(b.title, 'pt-BR'));
+}
+
+/**
+ * Semana do primeiro cardápio: a atual, se ainda restam pelo menos 3 dias (contando hoje);
+ * senão a próxima, para a pessoa não montar uma "semana" de 1 ou 2 dias.
+ */
+export function firstWeek(today: string): { weekStart: string; fromDate?: string } {
+  const weekStart = startOfWeek(today);
+  const daysLeft = 7 - weekdayIndex(today);
+  return daysLeft >= 3 ? { weekStart, fromDate: today } : { weekStart: addDays(weekStart, 7) };
+}
+
+/** A pessoa ainda não montou nada: sem refeição planejada e sem receita na lista de compras. */
+export function needsFirstWeek(plan: Plan, shopRecipes: number): boolean {
+  return Object.keys(plan).length === 0 && shopRecipes === 0;
 }

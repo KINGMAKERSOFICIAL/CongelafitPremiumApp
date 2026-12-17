@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { computeActivation, type ActivationStats } from './activation.ts';
 import { decryptSecret, encryptSecret } from './auth.ts';
 import type { StoredUser } from './types.ts';
 
@@ -113,6 +114,8 @@ export interface UserInsightItem {
   topRecipes: Array<{ id: string; count: number }>;
 }
 
+export type { ActivationStats } from './activation.ts';
+
 export interface FeatureAdoptionItem {
   key: string;
   label: string;
@@ -132,6 +135,7 @@ export interface DetailedUserAnalyticsResult {
     usersWithCloudData: number;
   };
   featureAdoption: FeatureAdoptionItem[];
+  activation: ActivationStats;
   topActions: Array<{ type: UserActivityType; label: string; count: number }>;
   userInsights: UserInsightItem[];
   securityStats: SecurityAuditSummary;
@@ -608,6 +612,7 @@ export function createUserDatabase(dataDir: string, secret: string) {
     }>;
 
     const eventsByUser = new Map<string, typeof eventRows>();
+    const firstWeekBuilt = new Map<string, string>();
     const actionTotals = new Map<UserActivityType, number>();
     const featureUsers = {
       recipes: new Set<string>(),
@@ -626,6 +631,11 @@ export function createUserDatabase(dataDir: string, secret: string) {
         eventsByUser.set(ev.user_id, arr);
       }
       arr.push(ev);
+
+      if (ev.event_type === 'week_built') {
+        const seen = firstWeekBuilt.get(ev.user_id);
+        if (!seen || ev.created_at < seen) firstWeekBuilt.set(ev.user_id, ev.created_at);
+      }
 
       if (ALLOWED_ACTIVITY_TYPES.has(ev.event_type as UserActivityType)) {
         const t = ev.event_type as UserActivityType;
@@ -785,6 +795,16 @@ export function createUserDatabase(dataDir: string, secret: string) {
       { key: 'products', label: 'Itens Recomendados', usersCount: countMemberSet(featureUsers.products), totalUsers: totalMembers },
     ];
 
+    const activation = computeActivation(
+      members.map((m) => ({
+        status: m.status,
+        createdAt: m.createdAt,
+        loginCount: m.loginCount ?? 0,
+        firstWeekBuiltAt: firstWeekBuilt.get(m.id) ?? null,
+        plannedMealsCount: summaryMap.get(m.id)?.summary.plannedMealsCount ?? 0,
+      })),
+    );
+
     const topActions = [...actionTotals.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([type, count]) => ({
@@ -805,6 +825,7 @@ export function createUserDatabase(dataDir: string, secret: string) {
         usersWithCloudData,
       },
       featureAdoption,
+      activation,
       topActions,
       userInsights,
       securityStats: getSecuritySummary(),

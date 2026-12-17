@@ -7,6 +7,7 @@ import { RECIPES, getRecipe } from '../data';
 import { WEEKDAYS, fmtDM, weekdayIndex } from '../lib/dates';
 import { STATUS_LABEL, sortFifo, statusOf, statusText, summarize, unitText } from '../lib/freezer';
 import { useFreezer, usePlan, useShopLines, useToday } from '../lib/hooks';
+import { needsFirstWeek } from '../lib/marmitas';
 import { SLOTS, recipesIn } from '../lib/planner';
 import { useFavorites } from '../lib/store';
 import type { Recipe } from '../types';
@@ -46,6 +47,7 @@ export function Home() {
     return picks;
   }, [today]);
 
+  const firstWeek = needsFirstWeek(plan, shop.recipes.length);
   const alerts = sum.soon + sum.expired;
   const shopTotal = shop.lines.length;
 
@@ -65,6 +67,22 @@ export function Home() {
         </div>
         <p>Seu freezer, o cardápio do dia e a lista de compras em um só lugar.</p>
       </header>
+
+      {firstWeek && (
+        <section className="card start-card" aria-labelledby="d-start">
+          <div>
+            <p className="eyebrow">Comece por aqui · 2 minutos</p>
+            <h2 id="d-start">Monte sua primeira semana de marmitas</h2>
+            <p>
+              Escolha 3 pratos que congelam bem, veja quantas vezes cozinhar e leve a lista de compras no
+              WhatsApp.
+            </p>
+          </div>
+          <Link to="/comecar" className="btn">
+            <Icon name="snow" size={18} /> Começar agora
+          </Link>
+        </section>
+      )}
 
       <div className="dash-grid">
         <section className="card dash-card" aria-labelledby="d-fz">

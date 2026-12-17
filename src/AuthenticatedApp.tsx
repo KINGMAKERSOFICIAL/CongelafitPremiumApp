@@ -19,6 +19,7 @@ import { Recipe } from './screens/Recipe';
 import { Search } from './screens/Search';
 import { ShopItems } from './screens/ShopItems';
 import { Shopping } from './screens/Shopping';
+import { Start } from './screens/Start';
 
 const Admin = lazy(() => import('./screens/Admin').then((m) => ({ default: m.Admin })));
 
@@ -37,6 +38,7 @@ export default function AuthenticatedApp() {
           <Route path="freezer/novo" element={<FreezerForm />} />
           <Route path="freezer/editar/:id" element={<FreezerForm />} />
           <Route path="freezer/etiqueta/:id" element={<Label />} />
+          <Route path="comecar" element={<Start />} />
           <Route path="planner" element={<Planner />} />
           <Route path="compras" element={<Shopping />} />
           <Route path="guias" element={<Guides />} />

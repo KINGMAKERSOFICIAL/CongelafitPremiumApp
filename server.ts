@@ -903,6 +903,7 @@ async function startServer() {
         .map((p) => ({ id: p.id, title: p.title, category: p.category, clicks: p.clicks ?? 0, active: p.active })),
       daily,
       featureAdoption: detailed.featureAdoption,
+      activation: detailed.activation,
       topActions: detailed.topActions,
       userInsights: detailed.userInsights,
       securityStats: detailed.securityStats,

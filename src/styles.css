@@ -3709,3 +3709,111 @@ body.cf-veil .veil {
   margin: 0;
   font-size: 17px;
 }
+
+/* ═════════ Primeiro acesso guiado ═════════ */
+.start-card {
+  display: grid;
+  gap: 14px;
+  align-items: center;
+  margin: 0 0 16px;
+  padding: 18px;
+  border: 0;
+  background: linear-gradient(135deg, var(--leaf), var(--ice2));
+}
+.start-card h2 {
+  margin: 2px 0 6px;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.start-card p {
+  margin: 0;
+}
+.start-card .eyebrow {
+  margin-bottom: 2px;
+}
+.start-card .btn {
+  justify-self: start;
+}
+@media (min-width: 720px) {
+  .start-card {
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+  }
+}
+.start-steps {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.start-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 14px;
+}
+.start-steps .n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ice2);
+  color: var(--blue-deep);
+  font-size: 13px;
+}
+.start-steps li.now {
+  color: var(--ink);
+  border-color: var(--blue);
+}
+.start-steps li.now .n {
+  background: var(--blue-deep);
+  color: #fff;
+}
+.start-steps li.done .n {
+  background: var(--green);
+  color: #fff;
+}
+@media (min-width: 720px) {
+  .start-steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.start-done h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--green-deep);
+}
+.start-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.activation-big {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 12px;
+  font-size: 18px;
+}
+.activation-big b {
+  font-size: 34px;
+  line-height: 1;
+  color: var(--green-deep);
+}
+.activation-big span {
+  color: var(--muted);
+  font-size: 14px;
+}
