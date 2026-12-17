@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { trackEvent } from '../lib/api';
+import { RECIPES } from '../data';
 import { useAuth } from '../lib/auth';
 import { toast } from '../lib/toast';
 
@@ -16,19 +17,19 @@ const TEMPLATES: Template[] = [
     id: 'amigas',
     label: 'Para amigas / família',
     build: (link) =>
-      `Oi! Tudo bem? Lembrei de você porque comecei a usar o *CongelaFit Premium* para organizar minhas marmitas da semana e estou economizando muito tempo.\n\nEle tem 506 receitas (com foto e passo a passo), controle de validade do freezer e lista de compras automática!\n\nDá uma olhada aqui se quiser conhecer: ${link}`,
+      `Oi! Tudo bem? Lembrei de você porque comecei a usar o *CongelaFit Premium* para organizar minhas marmitas da semana e estou economizando muito tempo.\n\nEle tem ${RECIPES.length} receitas (com foto e passo a passo), controle de validade do freezer e lista de compras automática!\n\nDá uma olhada aqui se quiser conhecer: ${link}`,
   },
   {
     id: 'fitness',
     label: 'Grupos fitness / low carb',
     build: (link) =>
-      `Pessoal, para quem está na rotina de marmitas saudáveis e low carb: estou usando o app *CongelaFit Premium* e ajuda demais!\n\nTem planner da semana, validade do que está no freezer e mais de 440 receitas de almoço, café da manhã, lanches e doces fit.\n\nLink para acessar: ${link}`,
+      `Pessoal, para quem está na rotina de marmitas saudáveis e low carb: estou usando o app *CongelaFit Premium* e ajuda demais!\n\nTem planner da semana, validade do que está no freezer e ${RECIPES.length} receitas de almoço, café da manhã, lanches e doces fit.\n\nLink para acessar: ${link}`,
   },
   {
     id: 'status',
     label: 'Status do WhatsApp',
     build: (link) =>
-      `Organizei minha semana inteira de marmitas em minutos com o *CongelaFit Premium*! ❄️🥗\n506 receitas + controle do freezer + lista de compras.\nQuem quiser o acesso ao app, está aqui: ${link}`,
+      `Organizei minha semana inteira de marmitas em minutos com o *CongelaFit Premium*! ❄️🥗\n${RECIPES.length} receitas + controle do freezer + lista de compras.\nQuem quiser o acesso ao app, está aqui: ${link}`,
   },
   {
     id: 'economia',
