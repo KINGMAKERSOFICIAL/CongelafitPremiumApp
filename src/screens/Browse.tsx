@@ -31,6 +31,9 @@ const HIGHLIGHTS = [
   },
 ] as const;
 
+/** Nas bolinhas de seção cabem ~80 px por palavra: "Acompanhamentos" ganha um ponto de quebra (hífen suave) em vez de ser cortado no meio. */
+const chipLabel = (label: string) => label.replace('Acompanhamentos', 'Acompanha\u00ADmentos');
+
 function spread<T>(list: T[], n: number): T[] {
   if (list.length <= n) return list;
   const out: T[] = [];
@@ -113,7 +116,7 @@ export function Browse() {
                 <span className="cat-circle-ring">
                   <CategoryIcon categoryId={h.iconId} size={22} />
                 </span>
-                <span className="cat-circle-name">{h.label}</span>
+                <span className="cat-circle-name">{chipLabel(h.label)}</span>
               </button>
             );
           })}

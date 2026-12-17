@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { MarmitasSheet } from '../components/MarmitasSheet';
@@ -53,9 +53,18 @@ export function Planner() {
   const cookTimes = batches.reduce((n, l) => n + l.batches, 0);
   const repeated = batches.filter((l) => l.meals > 1);
 
+  // Ao abrir, rola até hoje só se a semana já tem refeições. Com a semana vazia, a tela fica no topo, onde
+  // estão "Marmitas da semana" e "Montar cardápio" (antes pulava direto para hoje e escondia os botões).
+  // O total é lido por ref para a tela não rolar de novo quando a pessoa adiciona a primeira receita.
+  const totalRef = useRef(total);
+  totalRef.current = total;
+  // Espera um quadro: o Layout volta ao topo a cada troca de rota e, se a rolagem viesse antes disso, ele a desfazia.
   useEffect(() => {
-    if (!isCurrent) return;
-    document.getElementById(`dia-${today}`)?.scrollIntoView({ block: 'start' });
+    if (!isCurrent || totalRef.current === 0) return;
+    const id = requestAnimationFrame(() => {
+      document.getElementById(`dia-${today}`)?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(id);
   }, [isCurrent, today]);
 
   const build = () => {
@@ -154,8 +163,8 @@ export function Planner() {
         </div>
         {counts.size === 0 ? (
           <p className="small">
-            Planeje as refeições e o app calcula quantas vezes cozinhar cada receita e quanto comprar para
-            as pessoas da casa. Para congelar de uma vez, use <b>Marmitas da semana</b>.
+            Planeje as refeições e o app calcula quantas vezes cozinhar cada receita e quanto comprar para as
+            pessoas da casa. Para congelar de uma vez, use <b>Marmitas da semana</b>.
           </p>
         ) : (
           <>
@@ -183,6 +192,7 @@ export function Planner() {
       <div className="days">
         {days.map((d, i) => {
           const kcal = dayKcal(plan, d, getRecipe);
+          const dayEmpty = SLOTS.every((s) => recipesIn(plan, d, s.id).length === 0);
           return (
             <section
               key={d}
@@ -197,71 +207,87 @@ export function Planner() {
                 </h2>
                 {kcal > 0 && <span className="day-kcal">≈ {kcal} kcal</span>}
               </header>
-              {SLOTS.map((s) => {
-                const ids = recipesIn(plan, d, s.id);
-                return (
-                  <div key={s.id} className="slot">
-                    <h3>{s.name}</h3>
-                    <ul>
-                      {ids.map((id) => {
-                        const r = getRecipe(id);
-                        if (!r) return null;
-                        return (
-                          <li key={id}>
-                            <Link to={`/receita/${r.id}`} className="slot-recipe">
-                              {r.img ? (
-                                <img
-                                  src={imgUrl(r.img, true)}
-                                  alt=""
-                                  width={56}
-                                  height={36}
-                                  loading="lazy"
-                                  decoding="async"
-                                />
-                              ) : (
-                                <span className="thumb-empty" aria-hidden="true" />
-                              )}
-                              <span>
-                                <b>{r.title}</b>
-                                <small>
-                                  {r.kcal} kcal {basisLabel(r.basis)}
-                                </small>
-                              </span>
-                            </Link>
-                            <button
-                              type="button"
-                              className="icon-btn sm"
-                              aria-label={`Tirar ${r.title} de ${s.name} (${WEEKDAYS[i]})`}
-                              onClick={() => set((cur) => removeFrom(cur, d, s.id, id))}
-                            >
-                              <Icon name="close" size={16} />
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
+              {dayEmpty && (
+                <div className="slot-quick" role="group" aria-label={`Adicionar refeição em ${WEEKDAYS[i]}`}>
+                  {SLOTS.map((s) => (
                     <button
+                      key={s.id}
                       type="button"
                       className="add-slot"
                       onClick={() => setPicker({ date: d, slot: s.id })}
                     >
-                      <Icon name="plus" size={15} /> Adicionar
-                      <span className="sr">
-                        {' '}
-                        em {s.name} de {WEEKDAYS[i]}
-                      </span>
+                      <Icon name="plus" size={15} /> {s.name}
+                      <span className="sr"> de {WEEKDAYS[i]}</span>
                     </button>
-                  </div>
-                );
-              })}
+                  ))}
+                </div>
+              )}
+              {!dayEmpty &&
+                SLOTS.map((s) => {
+                  const ids = recipesIn(plan, d, s.id);
+                  return (
+                    <div key={s.id} className="slot">
+                      <h3>{s.name}</h3>
+                      <ul>
+                        {ids.map((id) => {
+                          const r = getRecipe(id);
+                          if (!r) return null;
+                          return (
+                            <li key={id}>
+                              <Link to={`/receita/${r.id}`} className="slot-recipe">
+                                {r.img ? (
+                                  <img
+                                    src={imgUrl(r.img, true)}
+                                    alt=""
+                                    width={56}
+                                    height={36}
+                                    loading="lazy"
+                                    decoding="async"
+                                  />
+                                ) : (
+                                  <span className="thumb-empty" aria-hidden="true" />
+                                )}
+                                <span>
+                                  <b>{r.title}</b>
+                                  <small>
+                                    {r.kcal} kcal {basisLabel(r.basis)}
+                                  </small>
+                                </span>
+                              </Link>
+                              <button
+                                type="button"
+                                className="icon-btn sm"
+                                aria-label={`Tirar ${r.title} de ${s.name} (${WEEKDAYS[i]})`}
+                                onClick={() => set((cur) => removeFrom(cur, d, s.id, id))}
+                              >
+                                <Icon name="close" size={16} />
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <button
+                        type="button"
+                        className="add-slot"
+                        onClick={() => setPicker({ date: d, slot: s.id })}
+                      >
+                        <Icon name="plus" size={15} /> Adicionar
+                        <span className="sr">
+                          {' '}
+                          em {s.name} de {WEEKDAYS[i]}
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })}
             </section>
           );
         })}
       </div>
       <p className="small foot-note">
         As calorias do dia somam uma porção (ou unidade) de cada receita planejada e são estimativas. A lista
-        de compras conta uma porção por pessoa em cada refeição e calcula quantas vezes cozinhar cada
-        receita, pelo rendimento dela — por isso a mesma receita repetida na semana não é comprada em dobro.
+        de compras conta uma porção por pessoa em cada refeição e calcula quantas vezes cozinhar cada receita,
+        pelo rendimento dela — por isso a mesma receita repetida na semana não é comprada em dobro.
       </p>
 
       <RecipePicker

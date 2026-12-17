@@ -97,7 +97,7 @@ export function Layout() {
         </p>
       </footer>
       <Toasts />
-      <InstallAutoPrompt />
+      {pathname === '/' && <InstallAutoPrompt />}
       <Shield />
       <nav className="tabbar" aria-label="Principal">
         {links.map((l) => (

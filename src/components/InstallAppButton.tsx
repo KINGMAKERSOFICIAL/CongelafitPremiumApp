@@ -1,10 +1,16 @@
 import { useState } from 'react';
-import { homeScreenDirectionMessage, usePWAInstall, type InstallPlatform } from '../lib/pwa';
+import {
+  homeScreenDirectionMessage,
+  installPromptSnoozed,
+  installSnoozeUntil,
+  usePWAInstall,
+  type InstallPlatform,
+} from '../lib/pwa';
 import { toast } from '../lib/toast';
 import { Icon } from './Icon';
 
-type Variant = 'topbar' | 'home' | 'login';
-const DISMISS_KEY = 'cf_install_prompt_dismissed';
+type Variant = 'topbar' | 'login';
+const SNOOZE_KEY = 'cf_install_prompt_snooze_until';
 
 async function triggerDirectInstall(
   platform: InstallPlatform,
@@ -57,20 +63,6 @@ export function InstallAppButton({ variant = 'topbar' }: { variant?: Variant }) 
     );
   }
 
-  if (variant === 'home') {
-    return (
-      <button
-        type="button"
-        className="dash-install-btn"
-        onClick={onTrigger}
-        title="Instalar aplicativo"
-      >
-        <Icon name="download" size={16} />
-        <span>Instalar app</span>
-      </button>
-    );
-  }
-
   return (
     <button type="button" className="install-banner" onClick={onTrigger}>
       <Icon name="download" size={16} />
@@ -79,12 +71,15 @@ export function InstallAppButton({ variant = 'topbar' }: { variant?: Variant }) 
   );
 }
 
-/** Barra automática na tela quando o app ainda não está instalado (Android/iOS/Desktop). */
+/**
+ * Aviso automático de instalação (Android/iOS/Desktop). Aparece só onde o Layout o coloca (a Home)
+ * e, ao ser fechado, fica quieto por 14 dias: antes voltava a cada visita e cobria o conteúdo em todas as telas.
+ */
 export function InstallAutoPrompt() {
   const { platform, isInstalled, canNativeInstall, installNative } = usePWAInstall();
   const [dismissed, setDismissed] = useState(() => {
     try {
-      return sessionStorage.getItem(DISMISS_KEY) === '1';
+      return installPromptSnoozed(localStorage.getItem(SNOOZE_KEY), Date.now());
     } catch {
       return false;
     }
@@ -97,7 +92,7 @@ export function InstallAutoPrompt() {
   const dismiss = () => {
     setDismissed(true);
     try {
-      sessionStorage.setItem(DISMISS_KEY, '1');
+      localStorage.setItem(SNOOZE_KEY, String(installSnoozeUntil(Date.now())));
     } catch {
       /* noop */
     }

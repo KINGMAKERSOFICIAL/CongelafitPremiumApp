@@ -118,3 +118,17 @@ export function homeScreenDirectionMessage(platform: InstallPlatform, hasNativeS
   }
   return 'Use o ícone de instalar na barra de endereço ou o menu → "Adicionar à tela inicial".';
 }
+
+/** Por quanto tempo o aviso de instalação fica quieto depois que a pessoa o fecha. */
+export const INSTALL_SNOOZE_DAYS = 14;
+
+/** `stored` é o instante (ms) até quando o aviso está quieto, como guardado no aparelho. */
+export function installPromptSnoozed(stored: string | null | undefined, now: number): boolean {
+  if (!stored) return false;
+  const until = Number(stored);
+  return Number.isFinite(until) && until > now;
+}
+
+export function installSnoozeUntil(now: number): number {
+  return now + INSTALL_SNOOZE_DAYS * 86_400_000;
+}
