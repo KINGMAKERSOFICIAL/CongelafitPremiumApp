@@ -10,6 +10,11 @@ import {
   isBlockedExtractorUserAgent,
   isBlockedProbePath,
 } from '../../server/security';
+import {
+  getStorageStatus,
+  migrateLegacyDataDirIfEmpty,
+  resolveDataDir,
+} from '../../server/storage';
 import type { StoredUser } from '../../server/types';
 import { computeUserStateSummary, createUserDatabase, detectDeviceType } from '../../server/userDb';
 
@@ -293,5 +298,49 @@ describe('Bloqueio contra extratores, clonadores e sondas de invasão', () => {
     const req2 = makeReq();
     attachUser(req2 as unknown as Request, {} as Response, () => {});
     expect(req2.user).toBeUndefined();
+  });
+});
+
+describe('Pasta permanente de dados (DATA_DIR) e migração segura entre deploys', () => {
+  it('usa .congelafit-data por padrão e respeita DATA_DIR ou CONGELAFIT_DATA_DIR quando definido', () => {
+    const fakeCwd = '/srv/congelafit-app';
+    expect(resolveDataDir({}, fakeCwd)).toBe(path.resolve(fakeCwd, '.congelafit-data'));
+    expect(resolveDataDir({ DATA_DIR: '/var/data/congelafit' }, fakeCwd)).toBe('/var/data/congelafit');
+    expect(resolveDataDir({ CONGELAFIT_DATA_DIR: './persistente' }, fakeCwd)).toBe(
+      path.resolve(fakeCwd, 'persistente'),
+    );
+
+    const status = getStorageStatus({ DATA_DIR: '/mnt/volume-congelafit' }, fakeCwd);
+    expect(status.dataDir).toBe('/mnt/volume-congelafit');
+    expect(status.isCustomEnvDir).toBe(true);
+  });
+
+  it('migra dados locais existentes para a pasta permanente vazia sem sobrescrever dados já persistidos', () => {
+    const fakeWorkspace = makeTempDir();
+    const legacyDir = path.join(fakeWorkspace, '.congelafit-data');
+    const legacyUploads = path.join(legacyDir, 'uploads');
+    const permanentDir = path.join(makeTempDir(), 'volume-permanente');
+
+    fs.mkdirSync(legacyUploads, { recursive: true });
+    fs.writeFileSync(path.join(legacyDir, 'db.json'), JSON.stringify({ users: [{ id: 'admin-1' }] }));
+    fs.writeFileSync(path.join(legacyDir, 'session.key'), 'chave-sessao-existente');
+    fs.writeFileSync(path.join(legacyDir, 'user-app-data.sqlite'), 'sqlite-bin');
+    fs.writeFileSync(path.join(legacyUploads, 'receita-1.jpg'), 'img-bytes');
+
+    // Primeira execução com pasta permanente vazia: migra tudo
+    const first = migrateLegacyDataDirIfEmpty(permanentDir, fakeWorkspace);
+    expect(first.migrated).toBe(true);
+    expect(first.filesCopied).toBe(4);
+    expect(fs.existsSync(path.join(permanentDir, 'db.json'))).toBe(true);
+    expect(fs.existsSync(path.join(permanentDir, 'session.key'))).toBe(true);
+    expect(fs.existsSync(path.join(permanentDir, 'user-app-data.sqlite'))).toBe(true);
+    expect(fs.existsSync(path.join(permanentDir, 'uploads', 'receita-1.jpg'))).toBe(true);
+
+    // Segunda execução após atualização no volume permanente: nunca sobrescreve
+    fs.writeFileSync(path.join(permanentDir, 'db.json'), JSON.stringify({ users: [{ id: 'novo-usuario' }] }));
+    const second = migrateLegacyDataDirIfEmpty(permanentDir, fakeWorkspace);
+    expect(second.migrated).toBe(false);
+    expect(second.filesCopied).toBe(0);
+    expect(fs.readFileSync(path.join(permanentDir, 'db.json'), 'utf8')).toContain('novo-usuario');
   });
 });

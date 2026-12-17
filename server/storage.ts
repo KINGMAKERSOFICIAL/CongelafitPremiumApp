@@ -4,9 +4,99 @@ import path from 'node:path';
 import { hashPassword } from './auth.ts';
 import type { Database, DailyMetric, StoredUser } from './types.ts';
 
-export const DATA_DIR = path.resolve(process.cwd(), '.congelafit-data');
+export function resolveDataDir(
+  env: NodeJS.ProcessEnv = process.env,
+  cwd: string = process.cwd(),
+): string {
+  const raw = (env.DATA_DIR || env.CONGELAFIT_DATA_DIR || '').trim();
+  if (!raw) {
+    return path.resolve(cwd, '.congelafit-data');
+  }
+  return path.isAbsolute(raw) ? path.normalize(raw) : path.resolve(cwd, raw);
+}
+
+export const DATA_DIR = resolveDataDir();
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 const DB_FILE = path.join(DATA_DIR, 'db.json');
+
+export function getStorageStatus(
+  env: NodeJS.ProcessEnv = process.env,
+  cwd: string = process.cwd(),
+): { dataDir: string; isCustomEnvDir: boolean; defaultRelativeDir: string } {
+  const hasEnv = Boolean((env.DATA_DIR || env.CONGELAFIT_DATA_DIR || '').trim());
+  return {
+    dataDir: resolveDataDir(env, cwd),
+    isCustomEnvDir: hasEnv,
+    defaultRelativeDir: '.congelafit-data',
+  };
+}
+
+/**
+ * Migra automaticamente os dados locais de `.congelafit-data` para uma pasta permanente
+ * configurada via `DATA_DIR` quando essa pasta ainda não possui `db.json`.
+ * Nunca sobrescreve arquivos já existentes no destino.
+ */
+export function migrateLegacyDataDirIfEmpty(
+  targetDir: string = DATA_DIR,
+  cwd: string = process.cwd(),
+): { migrated: boolean; filesCopied: number } {
+  const resolvedTarget = path.resolve(targetDir);
+  const resolvedLegacy = path.resolve(cwd, '.congelafit-data');
+  if (resolvedTarget === resolvedLegacy) {
+    return { migrated: false, filesCopied: 0 };
+  }
+
+  const targetDbFile = path.join(resolvedTarget, 'db.json');
+  const legacyDbFile = path.join(resolvedLegacy, 'db.json');
+  if (fs.existsSync(targetDbFile) || !fs.existsSync(legacyDbFile)) {
+    return { migrated: false, filesCopied: 0 };
+  }
+
+  fs.mkdirSync(resolvedTarget, { recursive: true, mode: 0o700 });
+  let filesCopied = 0;
+
+  const coreFiles = [
+    'db.json',
+    'session.key',
+    'user-app-data.sqlite',
+    'user-app-data.sqlite-wal',
+    'user-app-data.sqlite-shm',
+  ];
+
+  for (const filename of coreFiles) {
+    const src = path.join(resolvedLegacy, filename);
+    const dest = path.join(resolvedTarget, filename);
+    if (fs.existsSync(src) && !fs.existsSync(dest)) {
+      fs.copyFileSync(src, dest);
+      try {
+        fs.chmodSync(dest, 0o600);
+      } catch {
+        /* ignora */
+      }
+      filesCopied += 1;
+    }
+  }
+
+  const legacyUploads = path.join(resolvedLegacy, 'uploads');
+  if (fs.existsSync(legacyUploads) && fs.statSync(legacyUploads).isDirectory()) {
+    const targetUploads = path.join(resolvedTarget, 'uploads');
+    fs.mkdirSync(targetUploads, { recursive: true, mode: 0o700 });
+    for (const entry of fs.readdirSync(legacyUploads)) {
+      const src = path.join(legacyUploads, entry);
+      const dest = path.join(targetUploads, entry);
+      try {
+        if (fs.statSync(src).isFile() && !fs.existsSync(dest)) {
+          fs.copyFileSync(src, dest);
+          filesCopied += 1;
+        }
+      } catch {
+        /* ignora arquivo ilegível */
+      }
+    }
+  }
+
+  return { migrated: filesCopied > 0, filesCopied };
+}
 
 function todayISO(): string {
   return new Date().toISOString().slice(0, 10);
@@ -65,7 +155,8 @@ let dbCache: Database | null = null;
 
 export function loadDb(): Database {
   if (dbCache) return dbCache;
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  migrateLegacyDataDirIfEmpty(DATA_DIR, process.cwd());
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true, mode: 0o700 });
   if (fs.existsSync(DB_FILE)) {
     try {
       const raw = fs.readFileSync(DB_FILE, 'utf8');

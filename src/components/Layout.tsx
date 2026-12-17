@@ -59,10 +59,10 @@ export function Layout() {
         </div>
       )}
       <header className="topbar">
-        <NavLink to="/" className="brand" aria-label="CongelaFit Premium — início">
+        <NavLink to="/" className="brand" aria-label="CongelaFit — início">
           <img src={`${base}icons/logo-mark.png`} alt="" width={44} height={28} />
           <span className="brand-name">
-            CONGELA<span>FIT</span> <em>PREMIUM</em>
+            CONGELA<span>FIT</span>
           </span>
         </NavLink>
         <nav className="topnav" aria-label="Principal">

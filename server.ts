@@ -69,6 +69,7 @@ import {
   DATA_DIR,
   UPLOADS_DIR,
   deleteUploadedFileIfLocal,
+  getStorageStatus,
   loadDb,
   saveDb,
   saveUploadedImage,
@@ -1029,6 +1030,7 @@ async function startServer() {
         ...hosting,
         defaultSiteUrl: 'https://www.congelafit.com.br',
         kiwifySiteUrl: 'https://kiwify.com.br/',
+        ...getStorageStatus(),
       },
     });
   });

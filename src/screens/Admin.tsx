@@ -177,6 +177,9 @@ interface KiwifyHosting {
   publicOrigin: string;
   defaultSiteUrl: string;
   kiwifySiteUrl: string;
+  dataDir?: string;
+  isCustomEnvDir?: boolean;
+  defaultRelativeDir?: string;
 }
 
 interface WebhookLog {
@@ -1701,6 +1704,29 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
               </button>
             </div>
           </div>
+
+          {hosting?.dataDir && (
+            <div className="field">
+              <label htmlFor="kw-data-dir">
+                Pasta permanente onde o app grava os dados (usuários, e-mail e imagens)
+              </label>
+              <div className="field-row">
+                <input id="kw-data-dir" type="text" readOnly value={hosting.dataDir} />
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => void copyText(hosting.dataDir!, 'Pasta permanente')}
+                >
+                  <Icon name="copy" size={16} /> Copiar caminho
+                </button>
+              </div>
+              <p className="hint">
+                {hosting.isCustomEnvDir
+                  ? 'Pasta permanente configurada via variável DATA_DIR no servidor. Novos deploys preservam os dados automaticamente.'
+                  : 'No painel da sua hospedagem (Configurações → Pasta permanente / Volume) ou na variável DATA_DIR, aponte para este caminho. Ao iniciar com DATA_DIR vazio pela primeira vez, os dados atuais são copiados automaticamente para ela.'}
+              </p>
+            </div>
+          )}
 
           <div className="field-grid">
             <div className="field">
