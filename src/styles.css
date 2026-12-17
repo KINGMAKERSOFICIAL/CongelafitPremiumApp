@@ -277,15 +277,29 @@ h3 {
 
 .foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 8px 16px calc(var(--tab-h) + 28px);
+  padding: 10px 16px calc(var(--tab-h) + 28px);
   color: var(--muted);
   font-size: 13px;
 }
 .foot p {
   margin: 0;
+}
+.foot-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.foot-btn,
+.foot-share-btn {
+  text-decoration: none;
+  border-radius: 999px;
+  font-size: 13px;
 }
 
 @media (min-width: 860px) {

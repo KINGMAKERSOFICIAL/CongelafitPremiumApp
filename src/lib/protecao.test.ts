@@ -4,6 +4,8 @@ import {
   PURCHASE_HOST,
   PURCHASE_URL,
   copyNotice,
+  friendShareCopy,
+  friendShareMessage,
   recipesCountLabel,
   salesLink,
   shoppingInviteFooter,
@@ -44,6 +46,14 @@ describe('convite e links', () => {
     const l = aggregate([{ id: RECIPES[0].id, factor: 1, lines: RECIPES[0].items }]);
     const t = shareText(groupBySection(l), new Set());
     for (const step of RECIPES[0].steps) expect(t).not.toContain(step.slice(0, 40));
+  });
+  it('o botão Compartilhar com um amigo envia copy curta persuasiva e somente https://congelafit.store/', () => {
+    const copy = friendShareCopy();
+    const msg = friendShareMessage();
+    expect(copy.length).toBeLessThan(200);
+    expect(copy).not.toMatch(/emagre|cura|garant|milagre|sem risco|últimas vagas|só hoje/i);
+    expect(msg).toContain('https://congelafit.store/');
+    expect(msg).not.toContain('www.congelafit.com.br');
   });
 });
 
