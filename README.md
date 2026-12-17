@@ -16,12 +16,11 @@ Site: [www.congelafit.com.br](https://www.congelafit.com.br)
 | **Guias** | Congelar com segurança, descongelar e reaquecer, validade por categoria (com fontes), embalagens e porcionamento, rotina de marmitas da semana e o que não vai bem no freezer. |
 | **Mais** | Favoritas, busca, **backup** (salvar, restaurar e apagar dados) e sobre o app. |
 
-## O que **não** tem (ainda)
+## Contas e dados
 
-- Login, contas, planos Básico/Pro e controle de acesso.
-- Integração com a Kiwify (webhook de compra) e com banco de dados (Supabase).
-
-Todos os dados do usuário ficam **só no aparelho** (`localStorage`). Para trocar de celular, use **Mais → Backup**.
+- **Login e acesso** pela compra na Kiwify (e-mail + senha enviada por e-mail), com painel de **Admin** (membros, e-mails, Kiwify, ativação e IA).
+- Freezer, planner, favoritas, lista de compras e preferências ficam **no aparelho** (`localStorage`) e numa **cópia na conta** do membro, no servidor (`/api/user/data`, banco `user-app-data.sqlite`). Quem entra em outro celular com a mesma conta recupera tudo. **Mais → Backup** continua servindo para salvar e restaurar um arquivo.
+- Tudo que o servidor grava (usuários, fila de e-mails, configurações do Admin, chave de IA criptografada, imagens enviadas) fica numa **pasta de dados**. Veja "Publicar" abaixo: ela precisa ser **permanente**.
 
 ## Marmitas, ativação e e-mails (dez/2026)
 
@@ -60,17 +59,21 @@ npm run dev        # servidor de desenvolvimento
 npm test           # testes (vitest)
 npm run build      # confere os tipos e gera dist/
 npm run preview    # serve o dist/ para conferir o PWA e o modo offline
+npm start          # servidor de produção: serve o dist/ e a API (rode o build antes)
 ```
 
-## Publicar no GitHub Pages
+## Publicar (servidor Node + pasta permanente)
 
-O fluxo `.github/workflows/deploy.yml` roda os testes, gera o build e publica a cada push em `main`.
+O app é um **servidor Node** (`server.ts`): login, catálogo, Admin, fila de e-mails e IA ficam na API (`/api/...`, mesma origem do site). Ele precisa de uma hospedagem que rode Node, não de hospedagem só de arquivos.
 
-1. No repositório, abra **Settings → Pages**.
-2. Em **Source**, escolha **GitHub Actions**.
-3. Faça um push em `main` (ou rode o fluxo em **Actions → Publicar no GitHub Pages → Run workflow**).
+1. `npm ci && npm run build`, depois `npm start`. Porta em `PORT` (padrão 3000).
+2. Primeiro administrador: `ADMIN_EMAIL` e `ADMIN_PASSWORD`. O resto (Kiwify, Resend/SMTP, endereço público do app, IA e chaves) se configura no **Admin**.
+3. **Pasta permanente de dados.** O servidor grava em `.congelafit-data`, dentro da pasta onde roda (em container padrão, `/app/.congelafit-data`): `db.json`, `session.key`, `user-app-data.sqlite` e `uploads/`. Em hospedagens que trocam o container a cada deploy, **defina essa pasta como permanente** (campo "Pasta permanente / Volume" do painel, ou o comando `set_data_dir`) apontando para o mesmo caminho. Sem isso o deploy apagaria os usuários e as configurações; algumas hospedagens bloqueiam o deploy com o aviso "o app no ar tem banco SQLite gravado dentro dele".
+   - Para usar outro caminho, defina a variável **`DATA_DIR`** (ou `CONGELAFIT_DATA_DIR`) com ele.
+   - Ao iniciar com a pasta nova **sem `db.json`**, o app copia os dados de `.congelafit-data` para ela, sem sobrescrever nada que já exista no destino.
+   - O caminho que o servidor está usando aparece em **Admin → Kiwify → "Pasta permanente onde o app grava os dados"**, com o botão "Copiar caminho".
 
-Repositório privado só publica no Pages em planos pagos do GitHub. O app usa `HashRouter` e `base: './'`, então funciona em qualquer endereço (Pages, domínio próprio ou abrindo a pasta `dist` localmente).
+**GitHub Pages não serve para este app.** Ele só entrega arquivos estáticos e não roda a API, então o app abriria sem conseguir entrar. O fluxo `.github/workflows/deploy.yml` (publica no Pages) falha no passo de publicar enquanto o Pages não estiver ativado; o passo de testes e build dele continua valendo, e o resto pode ser ignorado ou desligado.
 
 ## Proteção do conteúdo e compartilhamento
 
