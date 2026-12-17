@@ -130,7 +130,8 @@ describe('shopping: somar e separar por seção', () => {
     expect(t).toContain('• Peito de frango — 800 g');
     expect(t).not.toContain('Ovos');
     expect(t).toContain('https://congelafit.store/');
-    expect(t).toContain('CongelaFit Premium');
+    expect(t).toContain('CongelaFit');
+    expect(t).not.toMatch(/premium/i);
   });
   it('lata vai para conservas mesmo sendo ervilha/milho', () => {
     const l = aggregate([{ id: 'a', factor: 1, lines: ['1 lata de ervilha', '2 latas de milho verde'] }]);

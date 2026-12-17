@@ -59,4 +59,15 @@ describe('modelos de e-mail da fila e da ativação', () => {
       expect(p.html).toContain('Maria Silva');
     }
   });
+
+  it('nenhum modelo de e-mail padrão nem a logo do cabeçalho contêm PREMIUM', () => {
+    for (const type of EMAIL_TEMPLATE_TYPES) {
+      const p = renderPreviewForType({ type, settings, loginUrl: 'https://app.exemplo.com' });
+      expect(p.subject).not.toMatch(/premium/i);
+      expect(p.html).not.toMatch(/premium/i);
+      expect(p.text).not.toMatch(/premium/i);
+      expect(p.html).toContain('CONGELA');
+      expect(p.html).toContain('FIT');
+    }
+  });
 });

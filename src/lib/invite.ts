@@ -48,7 +48,7 @@ export function recipesCountLabel(total = RECIPES.length): string {
 export function shoppingInviteFooter(): string[] {
   return [
     '———',
-    '🛒 Lista montada no *CongelaFit Premium*: você escolhe as receitas da semana e o app soma os ingredientes e separa por seção do mercado.',
+    '🛒 Lista montada no *CongelaFit*: você escolhe as receitas da semana e o app soma os ingredientes e separa por seção do mercado.',
     `❄️ São ${recipesCountLabel()} receitas para congelar, com planner da semana e controle de validade do freezer.`,
     `👉 Conheça o app: ${PURCHASE_URL}`,
   ];
@@ -56,7 +56,7 @@ export function shoppingInviteFooter(): string[] {
 
 /** Copy curta e persuasiva para compartilhar o app com um amigo (encaminha apenas o link oficial de vendas). */
 export function friendShareCopy(): string {
-  return 'Estou usando o CongelaFit Premium para organizar minhas marmitas, controlar a validade do freezer e montar a lista de compras em minutos. Vale muito a pena usar também:';
+  return 'Estou usando o CongelaFit para organizar minhas marmitas, controlar a validade do freezer e montar a lista de compras em minutos. Vale muito a pena usar também:';
 }
 
 export function friendShareMessage(): string {
@@ -65,5 +65,5 @@ export function friendShareMessage(): string {
 
 /** Texto que vai para a área de transferência quando alguém tenta copiar o conteúdo do app. */
 export function copyNotice(): string {
-  return `🔒 Conteúdo exclusivo dos membros do CongelaFit Premium.\n👉 Conheça o app: ${salesLink('copia', 'protecao')}`;
+  return `🔒 Conteúdo exclusivo dos membros do CongelaFit.\n👉 Conheça o app: ${salesLink('copia', 'protecao')}`;
 }

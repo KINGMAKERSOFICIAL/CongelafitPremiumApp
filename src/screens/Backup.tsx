@@ -79,7 +79,7 @@ export function Backup() {
           <Icon name="upload" size={20} /> Restaurar cópia
         </h2>
         <p>
-          Escolha um arquivo de backup do CongelaFit Premium. Ele substitui os dados atuais deste aparelho.
+          Escolha um arquivo de backup do CongelaFit. Ele substitui os dados atuais deste aparelho.
         </p>
         <input
           ref={fileRef}

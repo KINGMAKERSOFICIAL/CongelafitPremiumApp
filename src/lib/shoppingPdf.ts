@@ -75,10 +75,10 @@ export async function buildShoppingPdf(
 
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   doc.setProperties({
-    title: 'Lista de compras · CongelaFit Premium',
+    title: 'Lista de compras · CongelaFit',
     author: 'CongelaFit',
     subject: 'Lista de compras',
-    creator: 'CongelaFit Premium',
+    creator: 'CongelaFit',
   });
 
   const open = groups
@@ -100,9 +100,6 @@ export async function buildShoppingPdf(
     x += doc.getTextWidth('CONGELA');
     doc.setTextColor(...GREEN);
     doc.text('FIT', x, 20);
-    x += doc.getTextWidth('FIT') + 2;
-    doc.setTextColor(...INK);
-    doc.text('PREMIUM', x, 20);
     doc.setFillColor(...BLUE);
     doc.rect(MARGIN, 26, (PAGE_W - 2 * MARGIN) * 0.6, 1.1, 'F');
     doc.setFillColor(...GREEN);
@@ -232,7 +229,7 @@ export async function buildShoppingPdf(
     doc.setFontSize(9);
     doc.setTextColor(...GRAY);
     const pitch = doc.splitTextToSize(
-      'No CongelaFit Premium você escolhe as receitas da semana e o app soma os ingredientes, separa por seção do mercado e ainda controla a validade do que está no freezer.',
+      'No CongelaFit você escolhe as receitas da semana e o app soma os ingredientes, separa por seção do mercado e ainda controla a validade do que está no freezer.',
       tw,
     ) as string[];
     pitch.forEach((t, i) => doc.text(t, tx, qy + 12 + i * 4.2));

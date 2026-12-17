@@ -248,7 +248,7 @@ async function processKiwifyEvent(
     cleanText(customer.full_name ?? customer.first_name ?? customer.name ?? payload.name, 120) ||
     'Membro Kiwify';
   const orderId = cleanText(payload.order_id ?? payload.order_ref ?? '', 80);
-  const productName = cleanText(product.product_name ?? payload.product_name ?? 'CongelaFit Premium', 120);
+  const productName = cleanText(product.product_name ?? payload.product_name ?? 'CongelaFit', 120);
   const rawStatus = cleanText(payload.order_status ?? subscription.status ?? '', 40).toLowerCase();
   const subStatus = cleanText(subscription.status ?? '', 40).toLowerCase();
   const eventType = cleanText(
@@ -783,7 +783,7 @@ async function startServer() {
     const origins = detectHostedOrigins(req);
     res.json({
       ok: true,
-      service: 'CongelaFit Premium Kiwify Webhook',
+      service: 'CongelaFit Kiwify Webhook',
       platform: 'https://kiwify.com.br/',
       site: db.settings.officialSiteUrl || 'https://www.congelafit.com.br',
       hostedOrigin: origins.publicOrigin,
@@ -1015,7 +1015,7 @@ async function startServer() {
         smtpUser: db.settings.smtpUser ?? '',
         hasSmtpPass: Boolean(db.settings.smtpPassEnc || process.env.SMTP_PASS),
         hasResendKey: Boolean(db.settings.resendApiKeyEnc || process.env.RESEND_API_KEY),
-        emailFromName: db.settings.emailFromName ?? 'CongelaFit Premium',
+        emailFromName: db.settings.emailFromName ?? 'CongelaFit',
         emailFromAddress: db.settings.emailFromAddress ?? '',
         sendSuspensionEmail: db.settings.sendSuspensionEmail !== false,
         activeEmailProvider: emailCfg.provider,
@@ -1124,7 +1124,7 @@ async function startServer() {
         db.settings.resendApiKeyEnc = '';
       }
       if (typeof req.body?.emailFromName === 'string') {
-        db.settings.emailFromName = cleanText(req.body.emailFromName, 120) || 'CongelaFit Premium';
+        db.settings.emailFromName = cleanText(req.body.emailFromName, 120) || 'CongelaFit';
       }
       if (typeof req.body?.emailFromAddress === 'string') {
         db.settings.emailFromAddress = cleanText(req.body.emailFromAddress, 200);
@@ -1410,7 +1410,7 @@ async function startServer() {
         order_status: statusMap[event] ?? 'paid',
         webhook_event_type: event,
         Customer: { email, full_name: name },
-        Product: { product_name: 'CongelaFit Premium' },
+        Product: { product_name: 'CongelaFit' },
       },
       true,
       'Simulação manual pelo Admin.',
@@ -2045,7 +2045,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CongelaFit Premium rodando em http://0.0.0.0:${PORT}`);
+    console.log(`CongelaFit rodando em http://0.0.0.0:${PORT}`);
   });
 }
 

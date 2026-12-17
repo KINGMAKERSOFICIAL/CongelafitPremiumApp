@@ -175,7 +175,7 @@ export async function fetchKiwifySalesPage(
       'Aluno Kiwify';
     const orderId = String(r.id ?? r.order_id ?? r.reference ?? '').trim().slice(0, 80);
     const productId = String(product.id ?? product.product_id ?? r.product_id ?? '').trim();
-    const productName = String(product.name ?? product.product_name ?? r.product_name ?? 'CongelaFit Premium').trim();
+    const productName = String(product.name ?? product.product_name ?? r.product_name ?? 'CongelaFit').trim();
     const rawStatus = String(r.status ?? r.order_status ?? '').trim().toLowerCase();
     const subStatus = String(subscription.status ?? '').trim().toLowerCase();
     const subscriptionId = String(subscription.id ?? r.subscription_id ?? '').trim() || undefined;

@@ -17,25 +17,25 @@ const TEMPLATES: Template[] = [
     id: 'amigas',
     label: 'Para amigas / família',
     build: (link) =>
-      `Oi! Tudo bem? Lembrei de você porque comecei a usar o *CongelaFit Premium* para organizar minhas marmitas da semana e estou economizando muito tempo.\n\nEle tem ${RECIPES.length} receitas (com foto e passo a passo), controle de validade do freezer e lista de compras automática!\n\nDá uma olhada aqui se quiser conhecer: ${link}`,
+      `Oi! Tudo bem? Lembrei de você porque comecei a usar o *CongelaFit* para organizar minhas marmitas da semana e estou economizando muito tempo.\n\nEle tem ${RECIPES.length} receitas (com foto e passo a passo), controle de validade do freezer e lista de compras automática!\n\nDá uma olhada aqui se quiser conhecer: ${link}`,
   },
   {
     id: 'fitness',
     label: 'Grupos fitness / low carb',
     build: (link) =>
-      `Pessoal, para quem está na rotina de marmitas saudáveis e low carb: estou usando o app *CongelaFit Premium* e ajuda demais!\n\nTem planner da semana, validade do que está no freezer e ${RECIPES.length} receitas de almoço, café da manhã, lanches e doces fit.\n\nLink para acessar: ${link}`,
+      `Pessoal, para quem está na rotina de marmitas saudáveis e low carb: estou usando o app *CongelaFit* e ajuda demais!\n\nTem planner da semana, validade do que está no freezer e ${RECIPES.length} receitas de almoço, café da manhã, lanches e doces fit.\n\nLink para acessar: ${link}`,
   },
   {
     id: 'status',
     label: 'Status do WhatsApp',
     build: (link) =>
-      `Organizei minha semana inteira de marmitas em minutos com o *CongelaFit Premium*! ❄️🥗\n${RECIPES.length} receitas + controle do freezer + lista de compras.\nQuem quiser o acesso ao app, está aqui: ${link}`,
+      `Organizei minha semana inteira de marmitas em minutos com o *CongelaFit*! ❄️🥗\n${RECIPES.length} receitas + controle do freezer + lista de compras.\nQuem quiser o acesso ao app, está aqui: ${link}`,
   },
   {
     id: 'economia',
     label: 'Foco em economia',
     build: (link) =>
-      `Parei de gastar com delivery na correria usando o *CongelaFit Premium* para montar e congelar minhas marmitas.\n\nAlém das receitas low carb e lanches para congelar, o app monta a lista do mercado certinha para não desperdiçar nada.\n\nRecomendo muito: ${link}`,
+      `Parei de gastar com delivery na correria usando o *CongelaFit* para montar e congelar minhas marmitas.\n\nAlém das receitas low carb e lanches para congelar, o app monta a lista do mercado certinha para não desperdiçar nada.\n\nRecomendo muito: ${link}`,
   },
 ];
 
@@ -109,7 +109,7 @@ export function Affiliate() {
         <div className="step-badge">Passo 1</div>
         <h2>Ative sua afiliação na Kiwify</h2>
         <p className="small">
-          Acesse a página de afiliação do CongelaFit Premium na Kiwify, solicite sua afiliação e copie o seu
+          Acesse a página de afiliação do CongelaFit na Kiwify, solicite sua afiliação e copie o seu
           link exclusivo de divulgação.
         </p>
         <div>

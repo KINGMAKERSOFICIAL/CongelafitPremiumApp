@@ -34,7 +34,8 @@ describe('convite e links', () => {
     expect(PURCHASE_HOST).toBe('congelafit.store');
     expect(t).toContain('https://congelafit.store/');
     expect(t).not.toContain('www.congelafit.com.br');
-    expect(t).toContain('CongelaFit Premium');
+    expect(t).toContain('CongelaFit');
+    expect(t).not.toMatch(/premium/i);
     expect(t).not.toMatch(/emagre|cura|garant|milagre|sem risco|últimas vagas|só hoje/i);
   });
   it('o aviso de cópia bloqueada mantém o domínio oficial e nenhum conteúdo de receita', () => {

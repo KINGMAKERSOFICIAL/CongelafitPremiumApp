@@ -164,7 +164,7 @@ export function More() {
       )}
 
       <p className="small foot-note">
-        CongelaFit Premium · <a href={siteUrl}>{siteHost}</a>
+        CongelaFit · <a href={siteUrl}>{siteHost}</a>
       </p>
 
       <Sheet open={passOpen} onClose={() => setPassOpen(false)} title="Alterar senha">

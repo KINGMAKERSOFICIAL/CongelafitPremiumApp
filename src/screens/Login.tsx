@@ -96,7 +96,7 @@ export function Login() {
           <img src={`${base}icons/logo-mark.png`} alt="" width={58} height={37} />
           <div>
             <span className="brand-name">
-              CONGELA<span>FIT</span> <em>PREMIUM</em>
+              CONGELA<span>FIT</span>
             </span>
             <p className="small">Área de Membros · Acesso integrado à Kiwify</p>
           </div>

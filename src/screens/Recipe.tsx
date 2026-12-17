@@ -71,11 +71,11 @@ export function Recipe() {
   useEffect(() => setFactor(1), [id]);
   useEffect(() => {
     if (r) {
-      document.title = `${r.title} · CongelaFit Premium`;
+      document.title = `${r.title} · CongelaFit`;
       trackEvent('recipe_view', r.id, r.title);
     }
     return () => {
-      document.title = 'CongelaFit Premium';
+      document.title = 'CongelaFit';
     };
   }, [r]);
 

@@ -39,7 +39,7 @@ export function parseBackup(text: string): ParseResult {
   if (!obj || typeof obj !== 'object') return { ok: false, error: 'Arquivo de backup inválido.' };
   const b = obj as Partial<Backup>;
   if (b.app !== BACKUP_APP)
-    return { ok: false, error: 'Este arquivo não é um backup do CongelaFit Premium.' };
+    return { ok: false, error: 'Este arquivo não é um backup do CongelaFit.' };
   if (typeof b.version !== 'number' || b.version > BACKUP_VERSION)
     return { ok: false, error: 'Backup de uma versão mais nova do app. Atualize o app e tente de novo.' };
   if (!b.data || typeof b.data !== 'object') return { ok: false, error: 'O backup está vazio.' };

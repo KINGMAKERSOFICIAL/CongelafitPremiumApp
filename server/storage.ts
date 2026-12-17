@@ -131,7 +131,7 @@ function defaultDatabase(): Database {
       emailProvider: 'auto',
       smtpPort: 587,
       smtpSecure: false,
-      emailFromName: 'CongelaFit Premium',
+      emailFromName: 'CongelaFit',
       sendSuspensionEmail: true,
       updatedAt: now,
     },

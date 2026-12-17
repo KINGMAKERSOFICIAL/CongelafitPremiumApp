@@ -3535,7 +3535,7 @@ body.cf-veil .veil {
     visibility: hidden !important;
   }
   body.cf-protect:not([data-printable])::before {
-    content: 'Impressão e print de receitas desativados. Conteúdo exclusivo dos membros do CongelaFit Premium · www.congelafit.com.br';
+    content: 'Impressão e print de receitas desativados. Conteúdo exclusivo dos membros do CongelaFit · www.congelafit.com.br';
     display: block;
     padding: 30mm 15mm;
     text-align: center;

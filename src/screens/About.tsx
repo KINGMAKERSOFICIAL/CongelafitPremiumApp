@@ -10,10 +10,10 @@ export function About() {
     <div className="page prose">
       <header className="page-head">
         <p className="eyebrow">Sobre</p>
-        <h1>CongelaFit Premium</h1>
+        <h1>CongelaFit</h1>
       </header>
       <p>
-        O CongelaFit Premium reúne <b>{RECIPES.length} receitas</b> (o livro Low Carb, o Café da Manhã, os Lanches, os Lanches para Levar no Trabalho, os Doces Saudáveis, o Almoço para Congelar e as Marinadas Rápidas) em{' '}
+        O CongelaFit reúne <b>{RECIPES.length} receitas</b> (o livro Low Carb, o Café da Manhã, os Lanches, os Lanches para Levar no Trabalho, os Doces Saudáveis, o Almoço para Congelar e as Marinadas Rápidas) em{' '}
         <b>{CATEGORIES.length} categorias</b>, com foto, calorias, rendimento, tempo e modo de preparo passo a
         passo, e ferramentas para organizar a cozinha de marmitas: <b>Meu Freezer</b>, <b>Planner</b> da
         semana e <b>Lista de compras</b>.

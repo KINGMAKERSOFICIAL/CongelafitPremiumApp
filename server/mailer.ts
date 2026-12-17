@@ -206,7 +206,7 @@ export function resolveEmailConfig(settings: AppSettings, secret: string): Resol
   const smtpPass = envSmtpPass || decryptSecret(settings.smtpPassEnc, secret);
   const resendApiKey = envResendKey || decryptSecret(settings.resendApiKeyEnc, secret);
 
-  const fromName = (settings.emailFromName || 'CongelaFit Premium').trim();
+  const fromName = (settings.emailFromName || 'CongelaFit').trim();
   const fromAddress =
     envFrom || (settings.emailFromAddress || '').trim() || smtpUser || 'no-reply@congelafit.com.br';
 
@@ -549,7 +549,6 @@ function wrapTemplateShell(opts: {
                   <td valign="middle">
                     <div style="font-family:'Plus Jakarta Sans','Segoe UI',Arial,sans-serif;font-size:21px;font-weight:800;letter-spacing:0.04em;line-height:1.1;">
                       <span style="color:${BRAND_COLORS.blue};">CONGELA</span><span style="color:${BRAND_COLORS.green};">FIT</span>
-                      <span style="color:${BRAND_COLORS.ink};font-weight:700;margin-left:3px;">PREMIUM</span>
                     </div>
                     <div style="font-size:12px;color:${BRAND_COLORS.muted};margin-top:4px;font-weight:600;">
                       Área de Membros · Marmitas Saudáveis Congeladas
@@ -577,7 +576,7 @@ function wrapTemplateShell(opts: {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                 <tr>
                   <td>
-                    <strong style="color:${BRAND_COLORS.ink};">CongelaFit Premium</strong> ·
+                    <strong style="color:${BRAND_COLORS.ink};">CongelaFit</strong> ·
                     <a href="{{siteUrl}}" style="color:${BRAND_COLORS.greenDeep};font-weight:700;text-decoration:none;">{{siteHost}}</a>
                     <div style="margin-top:4px;color:${BRAND_COLORS.muted};">
                       E-mail automático de acesso à plataforma. Em caso de dúvidas, fale com nosso suporte pelo site oficial.
@@ -597,10 +596,10 @@ function wrapTemplateShell(opts: {
 
 export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: string; html: string } {
   if (type === 'reset') {
-    const subject = 'CongelaFit Premium — Sua nova senha de acesso';
+    const subject = 'CongelaFit — Sua nova senha de acesso';
     const html = wrapTemplateShell({
       title: subject,
-      preheader: 'Sua nova senha temporária do CongelaFit Premium chegou.',
+      preheader: 'Sua nova senha temporária do CongelaFit chegou.',
       badgeText: 'Nova senha gerada',
       badgeTone: 'info',
       heading: 'Sua nova senha de acesso',
@@ -647,14 +646,14 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
   }
 
   if (type === 'reactivated') {
-    const subject = 'CongelaFit Premium — Seu acesso foi reativado!';
+    const subject = 'CongelaFit — Seu acesso foi reativado!';
     const html = wrapTemplateShell({
       title: subject,
-      preheader: 'Pagamento confirmado! Seu acesso ao CongelaFit Premium está ativo novamente.',
+      preheader: 'Pagamento confirmado! Seu acesso ao CongelaFit está ativo novamente.',
       badgeText: 'Acesso reativado',
       badgeTone: 'ok',
       heading: 'Bem-vindo(a) de volta!',
-      bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>! Recebemos a confirmação do seu pagamento na Kiwify e seu acesso ao <strong>CongelaFit Premium</strong> está ativo novamente.</p>
+      bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>! Recebemos a confirmação do seu pagamento na Kiwify e seu acesso ao <strong>CongelaFit</strong> está ativo novamente.</p>
         <div style="background-color:${BRAND_COLORS.ice};border:1px solid ${BRAND_COLORS.line};border-left:4px solid ${BRAND_COLORS.blue};border-radius:12px;padding:14px 18px;margin:16px 0;">
           <div style="font-size:13px;color:${BRAND_COLORS.muted};">Conta reativada:</div>
           <div style="font-size:15px;font-weight:700;color:${BRAND_COLORS.ink};margin-top:4px;">{{email}}</div>
@@ -677,15 +676,15 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
   }
 
   if (type === 'suspended') {
-    const subject = 'CongelaFit Premium — Aviso de suspensão de acesso';
+    const subject = 'CongelaFit — Aviso de suspensão de acesso';
     const html = wrapTemplateShell({
       title: subject,
-      preheader: 'Seu acesso ao CongelaFit Premium foi temporariamente suspenso.',
+      preheader: 'Seu acesso ao CongelaFit foi temporariamente suspenso.',
       badgeText: 'Acesso suspenso',
       badgeTone: 'warn',
       heading: 'Regularize sua assinatura',
       bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>.</p>
-        <p style="margin:0 0 14px;">Informamos que o seu acesso à área de membros do <strong>CongelaFit Premium</strong> foi temporariamente suspenso.</p>
+        <p style="margin:0 0 14px;">Informamos que o seu acesso à área de membros do <strong>CongelaFit</strong> foi temporariamente suspenso.</p>
         <div style="background-color:${BRAND_COLORS.dangerBg};border:1px solid ${BRAND_COLORS.dangerBorder};border-left:4px solid ${BRAND_COLORS.dangerText};border-radius:12px;padding:14px 18px;margin:16px 0;color:${BRAND_COLORS.dangerText};">
           <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">Motivo registrado</div>
           <div style="font-size:14px;font-weight:600;">{{reason}}</div>
@@ -705,14 +704,14 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
   }
 
   if (type === 'test') {
-    const subject = 'CongelaFit Premium — Teste de envio de e-mail';
+    const subject = 'CongelaFit — Teste de envio de e-mail';
     const html = wrapTemplateShell({
       title: subject,
-      preheader: 'Teste de envio com a identidade visual oficial do CongelaFit Premium.',
+      preheader: 'Teste de envio com a identidade visual oficial do CongelaFit.',
       badgeText: 'Configuração validada',
       badgeTone: 'info',
       heading: 'Envio de e-mail funcionando!',
-      bodyHtml: `<p style="margin:0 0 14px;">Este é um disparo de teste do sistema de e-mails do <strong>CongelaFit Premium</strong>.</p>
+      bodyHtml: `<p style="margin:0 0 14px;">Este é um disparo de teste do sistema de e-mails do <strong>CongelaFit</strong>.</p>
         <div style="background-color:${BRAND_COLORS.ice};border:1px solid ${BRAND_COLORS.line};border-left:4px solid ${BRAND_COLORS.blue};border-radius:12px;padding:14px 18px;margin:16px 0;">
           <div style="font-size:13px;color:${BRAND_COLORS.muted};">URL de login configurada para os alunos:</div>
           <div style="font-size:14px;font-weight:700;margin-top:4px;word-break:break-all;">
@@ -724,7 +723,7 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
           <tr>
             <td align="center" style="background-color:${BRAND_COLORS.green};border-radius:12px;">
               <a href="{{loginUrl}}" style="display:inline-block;background-color:${BRAND_COLORS.green};color:${BRAND_COLORS.white};text-decoration:none;font-weight:700;font-size:15px;padding:14px 26px;border-radius:12px;">
-                Abrir CongelaFit Premium &rarr;
+                Abrir CongelaFit &rarr;
               </a>
             </td>
           </tr>
@@ -734,7 +733,7 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
   }
 
   if (type === 'announcement') {
-    const subject = 'Novidade no CongelaFit Premium: Marmitas da semana';
+    const subject = 'Novidade no CongelaFit: Marmitas da semana';
     const html = wrapTemplateShell({
       title: subject,
       preheader: 'Agora o app monta sua semana repetindo poucas receitas que congelam bem.',
@@ -742,7 +741,7 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
       badgeTone: 'info',
       heading: 'Marmitas da semana chegou ao app',
       bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>!</p>
-        <p style="margin:0 0 14px;">Atualizamos o <strong>CongelaFit Premium</strong> para ficar ainda mais perto do “cozinhe uma vez e congele”:</p>
+        <p style="margin:0 0 14px;">Atualizamos o <strong>CongelaFit</strong> para ficar ainda mais perto do “cozinhe uma vez e congele”:</p>
         <div style="background-color:${BRAND_COLORS.leaf};border:1px solid #c5dfc7;border-radius:12px;padding:13px 16px;margin:16px 0;font-size:14px;line-height:1.6;color:${BRAND_COLORS.greenDeep};">
           &bull; Escolha de 1 a 5 pratos que <strong>congelam bem</strong> e o app repete cada um pelos dias da semana.<br />
           &bull; Veja <strong>quantas vezes cozinhar</strong> e quantas porções vão para o freezer.<br />
@@ -755,14 +754,14 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
   }
 
   if (type === 'activation_day1') {
-    const subject = 'Seu CongelaFit Premium está pronto para usar';
+    const subject = 'Seu CongelaFit está pronto para usar';
     const html = wrapTemplateShell({
       title: subject,
       preheader: 'Abra o app, instale na tela inicial e escolha suas primeiras marmitas.',
       badgeText: 'Primeiros passos',
       badgeTone: 'ok',
       heading: 'Abra o app e comece em 2 minutos',
-      bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>! Seu acesso ao <strong>CongelaFit Premium</strong> está liberado, mas ainda não vimos você por lá.</p>
+      bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>! Seu acesso ao <strong>CongelaFit</strong> está liberado, mas ainda não vimos você por lá.</p>
         <div style="background-color:${BRAND_COLORS.leaf};border:1px solid #c5dfc7;border-radius:12px;padding:13px 16px;margin:16px 0;font-size:14px;line-height:1.6;color:${BRAND_COLORS.greenDeep};">
           <strong>Como começar:</strong><br />
           1. Abra o app e entre com o e-mail e a senha que enviamos na compra.<br />
@@ -812,10 +811,10 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
   }
 
   // welcome
-  const subject = 'Bem-vindo(a) ao CongelaFit Premium! Seu acesso chegou';
+  const subject = 'Bem-vindo(a) ao CongelaFit! Seu acesso chegou';
   const html = wrapTemplateShell({
     title: subject,
-    preheader: 'Pagamento aprovado! Veja seu e-mail e senha para entrar no CongelaFit Premium.',
+    preheader: 'Pagamento aprovado! Veja seu e-mail e senha para entrar no CongelaFit.',
     badgeText: 'Acesso liberado',
     badgeTone: 'ok',
     heading: 'Seu acesso chegou!',
@@ -912,7 +911,7 @@ export function renderEmailFromRaw(
     name: data.name || 'Aluno(a)',
     email: data.email || 'aluna@exemplo.com',
     password: data.password || '',
-    productName: data.productName || 'CongelaFit Premium',
+    productName: data.productName || 'CongelaFit',
     reason: data.reason || '',
     siteHost,
     loginUrl,
@@ -947,7 +946,7 @@ export function renderEmailFromRaw(
   const html = sanitized.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (_, key: string) => htmlVars[key] ?? '');
 
   return {
-    subject: subject || 'CongelaFit Premium',
+    subject: subject || 'CongelaFit',
     html,
     text: htmlToPlainText(html),
   };
@@ -1065,7 +1064,7 @@ export function renderPreviewForType(opts: {
     email: 'aluna@exemplo.com',
     password: 'maria12345',
     loginUrl: opts.loginUrl,
-    productName: 'CongelaFit Premium',
+    productName: 'CongelaFit',
     reason: 'Assinatura em atraso na Kiwify. Regularize o pagamento para reativar.',
     checkoutUrl: opts.settings.kiwifyCheckoutUrl || officialSiteUrl,
     officialSiteUrl,

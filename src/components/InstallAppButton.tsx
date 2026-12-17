@@ -29,7 +29,7 @@ async function triggerDirectInstall(
     toast(homeScreenDirectionMessage('ios', true));
     try {
       await navigator.share({
-        title: 'CongelaFit Premium',
+        title: 'CongelaFit',
         url: window.location.href,
       });
       return;
@@ -102,7 +102,7 @@ export function InstallAutoPrompt() {
     <aside className="install-auto-bar noprint" aria-label="Instalar aplicativo">
       <img src={`${import.meta.env.BASE_URL}icons/icon-192.png`} alt="" width={38} height={38} />
       <div className="install-auto-txt">
-        <b>CongelaFit Premium</b>
+        <b>CongelaFit</b>
         <span>Adicionar à Tela de Início</span>
       </div>
       <button

@@ -31,7 +31,7 @@ export default defineConfig({
       includeAssets: ['icons/favicon-64.png', 'icons/apple-touch-icon.png'],
       manifest: {
         id: './',
-        name: 'CongelaFit Premium · Freezer, Planner e Receitas',
+        name: 'CongelaFit · Freezer, Planner e Receitas',
         short_name: 'CongelaFit',
         description:
           'Organize suas marmitas: freezer com validade, planner da semana, lista de compras e 506 receitas: low carb, café da manhã, almoço, lanches e doces para congelar.',

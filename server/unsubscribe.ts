@@ -54,7 +54,7 @@ export const unsubscribeConfirmPage = (token: string) =>
   PAGE(
     'Parar de receber e-mails',
     `<h1>Parar de receber estes e-mails?</h1>
-<p>Você deixa de receber avisos e lembretes do CongelaFit Premium. O seu acesso ao app e os e-mails de senha continuam normais.</p>
+<p>Você deixa de receber avisos e lembretes do CongelaFit. O seu acesso ao app e os e-mails de senha continuam normais.</p>
 <form method="post" action="${UNSUBSCRIBE_PATH}?t=${encodeURIComponent(token)}"><button type="submit">Sim, parar de receber</button></form>`,
   );
 

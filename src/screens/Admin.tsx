@@ -291,7 +291,7 @@ export function Admin() {
         <div className="empty-state">
           <Icon name="lock" size={34} />
           <h1>Acesso restrito ao Administrador</h1>
-          <p>Esta área é exclusiva da conta administradora do CongelaFit Premium.</p>
+          <p>Esta área é exclusiva da conta administradora do CongelaFit.</p>
           <div className="empty-actions">
             <Link to="/" className="btn">
               Voltar ao início
@@ -1035,7 +1035,7 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
   const [smtpUser, setSmtpUser] = useState('');
   const [smtpPass, setSmtpPass] = useState('');
   const [resendApiKey, setResendApiKey] = useState('');
-  const [emailFromName, setEmailFromName] = useState('CongelaFit Premium');
+  const [emailFromName, setEmailFromName] = useState('CongelaFit');
   const [emailFromAddress, setEmailFromAddress] = useState('');
   const [sendSuspensionEmail, setSendSuspensionEmail] = useState(true);
 
@@ -1111,7 +1111,7 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
     setSmtpPort(String(kiwify.settings.smtpPort ?? 587));
     setSmtpSecure(Boolean(kiwify.settings.smtpSecure));
     setSmtpUser(kiwify.settings.smtpUser ?? '');
-    setEmailFromName(kiwify.settings.emailFromName ?? 'CongelaFit Premium');
+    setEmailFromName(kiwify.settings.emailFromName ?? 'CongelaFit');
     setEmailFromAddress(kiwify.settings.emailFromAddress ?? '');
     setSendSuspensionEmail(kiwify.settings.sendSuspensionEmail !== false);
     setMembers(mem.members);
@@ -1246,7 +1246,7 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
           smtpUser: smtpUser.trim(),
           smtpPass: smtpPass.trim() || undefined,
           resendApiKey: resendApiKey.trim() || undefined,
-          emailFromName: emailFromName.trim() || 'CongelaFit Premium',
+          emailFromName: emailFromName.trim() || 'CongelaFit',
           emailFromAddress: emailFromAddress.trim(),
           sendSuspensionEmail,
         }),
@@ -2100,7 +2100,7 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
                         setSmtpUser(settings.smtpUser ?? '');
                         setSmtpPass('');
                         setResendApiKey('');
-                        setEmailFromName(settings.emailFromName ?? 'CongelaFit Premium');
+                        setEmailFromName(settings.emailFromName ?? 'CongelaFit');
                         setEmailFromAddress(settings.emailFromAddress ?? '');
                         setSendSuspensionEmail(settings.sendSuspensionEmail !== false);
                         setEmailServerUnlocked(false);
