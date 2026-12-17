@@ -20,6 +20,9 @@ export interface StoredUser {
   accessEmailStatus?: 'sent' | 'failed' | 'outbox';
   accessEmailError?: string;
   affiliateLink?: string;
+  /** Pediu para não receber avisos nem lembretes por e-mail (os e-mails de acesso continuam). */
+  emailOptOut?: boolean;
+  emailOptOutAt?: string;
   loginCount: number;
   lastLoginAt?: string;
   createdAt: string;

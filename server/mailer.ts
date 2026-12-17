@@ -109,6 +109,7 @@ export const EMAIL_TEMPLATE_META: Record<
       { key: 'name', label: 'Nome do aluno' },
       { key: 'loginUrl', label: 'Link do app' },
       { key: 'startUrl', label: 'Link do primeiro acesso guiado' },
+      { key: 'unsubscribeUrl', label: 'Link para parar de receber estes e-mails' },
       { key: 'logoUrl', label: 'Logo CongelaFit' },
       { key: 'siteUrl', label: 'Site oficial' },
     ],
@@ -121,6 +122,7 @@ export const EMAIL_TEMPLATE_META: Record<
       { key: 'name', label: 'Nome do aluno' },
       { key: 'loginUrl', label: 'Link do app' },
       { key: 'startUrl', label: 'Link do primeiro acesso guiado' },
+      { key: 'unsubscribeUrl', label: 'Link para parar de receber estes e-mails' },
       { key: 'logoUrl', label: 'Logo CongelaFit' },
       { key: 'siteUrl', label: 'Site oficial' },
     ],
@@ -133,6 +135,7 @@ export const EMAIL_TEMPLATE_META: Record<
       { key: 'name', label: 'Nome do aluno' },
       { key: 'loginUrl', label: 'Link do app' },
       { key: 'startUrl', label: 'Link do primeiro acesso guiado' },
+      { key: 'unsubscribeUrl', label: 'Link para parar de receber estes e-mails' },
       { key: 'logoUrl', label: 'Logo CongelaFit' },
       { key: 'siteUrl', label: 'Site oficial' },
     ],
@@ -145,6 +148,7 @@ export const EMAIL_TEMPLATE_META: Record<
       { key: 'name', label: 'Nome do aluno' },
       { key: 'loginUrl', label: 'Link do app' },
       { key: 'startUrl', label: 'Link do primeiro acesso guiado' },
+      { key: 'unsubscribeUrl', label: 'Link para parar de receber estes e-mails' },
       { key: 'logoUrl', label: 'Logo CongelaFit' },
       { key: 'siteUrl', label: 'Site oficial' },
     ],
@@ -203,7 +207,8 @@ export function resolveEmailConfig(settings: AppSettings, secret: string): Resol
   const resendApiKey = envResendKey || decryptSecret(settings.resendApiKeyEnc, secret);
 
   const fromName = (settings.emailFromName || 'CongelaFit Premium').trim();
-  const fromAddress = envFrom || (settings.emailFromAddress || '').trim() || smtpUser || 'no-reply@congelafit.com.br';
+  const fromAddress =
+    envFrom || (settings.emailFromAddress || '').trim() || smtpUser || 'no-reply@congelafit.com.br';
 
   const hasSmtp = Boolean(smtpHost && smtpUser && smtpPass);
   const hasResend = Boolean(resendApiKey && fromAddress);
@@ -313,8 +318,16 @@ export async function dispatchEmail(opts: {
   subject: string;
   html: string;
   text: string;
+  /** Avisos e lembretes: o Gmail e outros mostram "cancelar inscrição" ao lado do remetente. */
+  unsubscribeUrl?: string;
 }): Promise<EmailSendResult> {
   const cfg = resolveEmailConfig(opts.settings, opts.secret);
+  const listHeaders: Record<string, string> | undefined = opts.unsubscribeUrl
+    ? {
+        'List-Unsubscribe': `<${opts.unsubscribeUrl}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      }
+    : undefined;
   const now = new Date().toISOString();
   const fromHeader = opts.settings.emailFromName
     ? `"${opts.settings.emailFromName.replace(/"/g, '')}" <${cfg.fromAddress}>`
@@ -348,6 +361,7 @@ export async function dispatchEmail(opts: {
         subject: opts.subject,
         html: preparedHtml,
         text: opts.text,
+        ...(listHeaders ? { headers: listHeaders } : {}),
       };
       if (logoBuffer) {
         payload.attachments = [
@@ -427,6 +441,7 @@ export async function dispatchEmail(opts: {
       subject: opts.subject,
       text: opts.text,
       html: preparedHtml,
+      headers: listHeaders,
       attachments: logoBuffer
         ? [
             {
@@ -734,7 +749,7 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
           &bull; Uma <strong>lista de compras só</strong>, pronta para mandar no WhatsApp.
         </div>
         ${ctaButton('Montar minha semana &rarr;', 'startUrl')}
-        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Não quer receber avisos como este? Responda este e-mail e a gente para.</p>`,
+        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Para não receber mais avisos como este, <a href="{{unsubscribeUrl}}" style="color:${BRAND_COLORS.muted};text-decoration:underline;">clique aqui</a>.</p>`,
     });
     return { subject, html };
   }
@@ -755,7 +770,7 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
           3. Toque em <strong>Começar agora</strong> e escolha 3 marmitas.
         </div>
         ${ctaButton('Abrir o app &rarr;', 'startUrl')}
-        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Não encontrou a senha? Na tela de entrada, use “Esqueci minha senha”. Se preferir não receber estes lembretes, responda este e-mail.</p>`,
+        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Não encontrou a senha? Na tela de entrada, use “Esqueci minha senha”. Se preferir não receber estes lembretes, <a href="{{unsubscribeUrl}}" style="color:${BRAND_COLORS.muted};text-decoration:underline;">clique aqui</a>.</p>`,
     });
     return { subject, html };
   }
@@ -775,7 +790,7 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
           <strong>3.</strong> Mande a lista de compras para o seu WhatsApp.
         </div>
         ${ctaButton('Montar minha semana &rarr;', 'startUrl')}
-        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Se preferir não receber estes lembretes, responda este e-mail.</p>`,
+        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Se preferir não receber estes lembretes, <a href="{{unsubscribeUrl}}" style="color:${BRAND_COLORS.muted};text-decoration:underline;">clique aqui</a>.</p>`,
     });
     return { subject, html };
   }
@@ -791,7 +806,7 @@ export function getDefaultEmailTemplate(type: EmailTemplateType): { subject: str
       bodyHtml: `<p style="margin:0 0 14px;">Olá, <strong>{{name}}</strong>! Você já tem tudo para cozinhar uma vez e congelar. Falta só escolher as marmitas da semana.</p>
         <p style="margin:0 0 14px;">O app repete os pratos pelos dias, calcula quantas vezes cozinhar e monta <strong>uma lista de compras só</strong>. Leva cerca de 2 minutos.</p>
         ${ctaButton('Montar minha semana &rarr;', 'startUrl')}
-        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Tem alguma dificuldade para usar? Responda este e-mail que a gente ajuda. Se preferir não receber estes lembretes, é só avisar.</p>`,
+        <p style="margin:12px 0 0;font-size:12px;color:${BRAND_COLORS.muted};">Tem alguma dificuldade para usar? Responda este e-mail que a gente ajuda. Se preferir não receber estes lembretes, <a href="{{unsubscribeUrl}}" style="color:${BRAND_COLORS.muted};text-decoration:underline;">clique aqui</a>.</p>`,
     });
     return { subject, html };
   }
@@ -865,6 +880,8 @@ export interface TemplateInterpolationData {
   checkoutUrl?: string;
   officialSiteUrl?: string;
   logoSrc?: string;
+  /** Link assinado para parar de receber avisos e lembretes. */
+  unsubscribeUrl?: string;
 }
 
 /** Link do primeiro acesso guiado (/#/comecar), a partir do endereço do app. */
@@ -889,6 +906,7 @@ export function renderEmailFromRaw(
   const checkoutUrl = safeHref(data.checkoutUrl || siteUrl);
   const logoUrl = safeLogoSrc(data.logoSrc, siteUrl);
   const startUrl = startUrlFrom(loginUrl);
+  const unsubscribeUrl = safeHref(data.unsubscribeUrl || loginUrl);
 
   const rawTextVars: Record<string, string> = {
     name: data.name || 'Aluno(a)',
@@ -902,6 +920,7 @@ export function renderEmailFromRaw(
     siteUrl,
     logoUrl,
     startUrl,
+    unsubscribeUrl,
   };
 
   const htmlVars: Record<string, string> = {
@@ -916,6 +935,7 @@ export function renderEmailFromRaw(
     siteUrl: escapeHtml(siteUrl),
     logoUrl: escapeHtml(logoUrl),
     startUrl: escapeHtml(startUrl),
+    unsubscribeUrl: escapeHtml(unsubscribeUrl),
   };
 
   const subject = rawSubject
@@ -1199,6 +1219,7 @@ export function buildSimpleTemplateEmail(opts: {
   name: string;
   loginUrl: string;
   settings: AppSettings;
+  unsubscribeUrl?: string;
 }): RenderedEmail {
   const tpl = resolveTemplateSource(opts.type, opts.settings);
   return renderEmailFromRaw(tpl.subject, tpl.html, {
@@ -1206,6 +1227,7 @@ export function buildSimpleTemplateEmail(opts: {
     email: opts.to,
     loginUrl: opts.loginUrl,
     officialSiteUrl: opts.settings.officialSiteUrl,
+    unsubscribeUrl: opts.unsubscribeUrl,
   });
 }
 
@@ -1216,6 +1238,7 @@ export async function sendSimpleTemplateEmail(opts: {
   to: string;
   name: string;
   loginUrl: string;
+  unsubscribeUrl?: string;
 }): Promise<EmailSendResult> {
   const rendered = buildSimpleTemplateEmail(opts);
   return dispatchEmail({
@@ -1227,5 +1250,6 @@ export async function sendSimpleTemplateEmail(opts: {
     subject: rendered.subject,
     html: rendered.html,
     text: rendered.text,
+    unsubscribeUrl: opts.unsubscribeUrl,
   });
 }

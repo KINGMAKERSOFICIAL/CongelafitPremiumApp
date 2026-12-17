@@ -8,12 +8,7 @@ import {
   wantsCampaigns,
 } from '../../server/unsubscribe';
 import { buildSimpleTemplateEmail } from '../../server/mailer';
-import {
-  audienceMembers,
-  enqueueActivation,
-  runQueue,
-  staleReason,
-} from '../../server/emailQueue';
+import { audienceMembers, enqueueActivation, runQueue, staleReason } from '../../server/emailQueue';
 import type { AppSettings, Database, EmailJob, StoredUser } from '../../server/types';
 
 const SECRET = 'segredo-de-teste-com-mais-de-16-caracteres';

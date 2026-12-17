@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 
-const HOST_HEADER_RE = /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9-]{1,63}(?::\d{1,5})?$/;
+const HOST_HEADER_RE =
+  /^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9-]{1,63}(?::\d{1,5})?$/;
 
 export function sanitizeHostHeader(raw: string | undefined): string {
   if (!raw) return '';
@@ -15,8 +16,12 @@ export function extractSafeOriginParts(
   configuredUrls: Array<string | undefined> = [],
 ): { requestOrigin: string; publicOrigin: string; host: string } {
   const envOrigin = (process.env.APP_URL || process.env.PUBLIC_URL || '').trim().replace(/\/+$/, '');
-  const rawProto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim().toLowerCase();
-  const proto = rawProto === 'http' || rawProto === 'https' ? rawProto : req.protocol === 'http' ? 'http' : 'https';
+  const rawProto = (req.headers['x-forwarded-proto'] as string | undefined)
+    ?.split(',')[0]
+    ?.trim()
+    .toLowerCase();
+  const proto =
+    rawProto === 'http' || rawProto === 'https' ? rawProto : req.protocol === 'http' ? 'http' : 'https';
 
   const fwdHost = sanitizeHostHeader(req.headers['x-forwarded-host'] as string | undefined);
   const directHost = sanitizeHostHeader(req.get('host'));
@@ -121,7 +126,8 @@ const BLOCKED_PATH_PREFIXES = [
   '/cgi-bin',
 ];
 
-const BLOCKED_EXT_RE = /\.(sqlite|sqlite3|sqlite-wal|sqlite-shm|db|bak|sql|tar|gz|zip|rar|7z|log|php|asp|aspx|jsp|env|ini|pem|key|map)$/i;
+const BLOCKED_EXT_RE =
+  /\.(sqlite|sqlite3|sqlite-wal|sqlite-shm|db|bak|sql|tar|gz|zip|rar|7z|log|php|asp|aspx|jsp|env|ini|pem|key|map)$/i;
 
 const EXTRACTOR_UA_RE =
   /(httrack|webcopier|teleport|offline explorer|cyotek|sitesucker|blackwidow|webzip|backstreet|wget|curl\/|python-requests|python-urllib|aiohttp|httpx|scrapy|go-http-client|libwww-perl|nikto|sqlmap|nmap|masscan|dirbuster|gobuster|feroxbuster|wpscan|nuclei|zgrab|nessus|acunetix|harvest)/i;
@@ -184,7 +190,9 @@ export function createBlockExtractorAndProbeMiddleware(onBlock?: (ev: BlockedSec
     const isWebhookOrHealth =
       pathOnly === '/api/health' ||
       pathOnly === '/api/webhooks/kiwify' ||
-      pathOnly.startsWith('/api/webhooks/kiwify/');
+      pathOnly.startsWith('/api/webhooks/kiwify/') ||
+      // Link de descadastro dos e-mails: leitores e provedores de e-mail o abrem sem navegador.
+      pathOnly === '/email/descadastrar';
 
     if (!isWebhookOrHealth && isBlockedExtractorUserAgent(ua)) {
       onBlock?.({
@@ -306,16 +314,16 @@ export function applySecurityHeaders(req: Request, res: Response, next: NextFunc
   next();
 }
 
-export function applyCorsPolicy(
-  getExtraAllowedUrls: () => Array<string | undefined>,
-) {
+export function applyCorsPolicy(getExtraAllowedUrls: () => Array<string | undefined>) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const origin = req.headers.origin;
     if (!origin) {
       next();
       return;
     }
-    const host = sanitizeHostHeader(req.headers['x-forwarded-host'] as string | undefined) || sanitizeHostHeader(req.get('host'));
+    const host =
+      sanitizeHostHeader(req.headers['x-forwarded-host'] as string | undefined) ||
+      sanitizeHostHeader(req.get('host'));
     const allowed = isAllowedDomainOrigin(origin, host, getExtraAllowedUrls());
     if (allowed) {
       res.setHeader('Access-Control-Allow-Origin', origin);

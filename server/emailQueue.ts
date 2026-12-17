@@ -82,7 +82,9 @@ export function resolveQueueSettings(saved?: Partial<EmailQueueSettings> | null)
     end = parseHHMM(d.windowEnd)!;
   }
   return {
-    dailyLimit: Number.isFinite(limit) ? Math.min(MAX_DAILY_LIMIT, Math.max(1, Math.round(limit))) : d.dailyLimit,
+    dailyLimit: Number.isFinite(limit)
+      ? Math.min(MAX_DAILY_LIMIT, Math.max(1, Math.round(limit)))
+      : d.dailyLimit,
     windowStart: fmtHHMM(start),
     windowEnd: fmtHHMM(end),
     spread: typeof s.spread === 'boolean' ? s.spread : d.spread,
@@ -105,11 +107,13 @@ export function validateQueueSettingsInput(
     next.dailyLimit = n;
   }
   if (input.windowStart !== undefined) {
-    if (parseHHMM(input.windowStart) === null) return { ok: false, error: 'Horário de início inválido (use HH:MM).' };
+    if (parseHHMM(input.windowStart) === null)
+      return { ok: false, error: 'Horário de início inválido (use HH:MM).' };
     next.windowStart = fmtHHMM(parseHHMM(input.windowStart)!);
   }
   if (input.windowEnd !== undefined) {
-    if (parseHHMM(input.windowEnd) === null) return { ok: false, error: 'Horário de fim inválido (use HH:MM).' };
+    if (parseHHMM(input.windowEnd) === null)
+      return { ok: false, error: 'Horário de fim inválido (use HH:MM).' };
     next.windowEnd = fmtHHMM(parseHHMM(input.windowEnd)!);
   }
   if (parseHHMM(next.windowEnd)! <= parseHHMM(next.windowStart)!) {
@@ -137,7 +141,10 @@ export function localParts(now: Date): { day: string; minutes: number } {
     hourCycle: 'h23',
   }).formatToParts(now);
   const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '00';
-  return { day: `${get('year')}-${get('month')}-${get('day')}`, minutes: Number(get('hour')) * 60 + Number(get('minute')) };
+  return {
+    day: `${get('year')}-${get('month')}-${get('day')}`,
+    minutes: Number(get('hour')) * 60 + Number(get('minute')),
+  };
 }
 
 /** Dias de calendário (Brasília) entre duas datas ISO. */
@@ -214,7 +221,8 @@ export function isWindowOpen(settings: EmailQueueSettings, now: Date): boolean {
 
 /* ───────── entrar na fila ───────── */
 
-const hasEmail = (u: StoredUser) => typeof u.email === 'string' && /^[^@\s]+@[^@\s]+$/.test(u.email);
+const hasEmail = (u: StoredUser) =>
+  typeof u.email === 'string' && /^[^@\s]+@[^@\s]+$/.test(u.email) && !u.emailOptOut;
 
 /** Membros (nunca o admin) com acesso ativo que fazem parte do público escolhido. */
 export function audienceMembers(
@@ -284,7 +292,12 @@ const ACTIVATION_STEPS: Array<{
   label: string;
   applies: (u: StoredUser, built: boolean) => boolean;
 }> = [
-  { day: 1, type: 'activation_day1', label: 'Ativação · dia 1', applies: (u, built) => !u.loginCount && !built },
+  {
+    day: 1,
+    type: 'activation_day1',
+    label: 'Ativação · dia 1',
+    applies: (u, built) => !u.loginCount && !built,
+  },
   { day: 3, type: 'activation_day3', label: 'Ativação · dia 3', applies: (_u, built) => !built },
   { day: 6, type: 'activation_day6', label: 'Ativação · dia 6', applies: (_u, built) => !built },
 ];
@@ -382,6 +395,7 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 export function staleReason(job: EmailJob, user: StoredUser | undefined, built: boolean): string | null {
   if (!user || user.role !== 'member') return 'O membro não existe mais.';
   if (user.status !== 'active') return 'O acesso do membro não está mais ativo.';
+  if (user.emailOptOut) return 'A pessoa pediu para não receber estes e-mails.';
   if (isActivationType(job.type) && built) return 'A pessoa já montou a primeira semana.';
   if (job.type === 'activation_day1' && user.loginCount > 0) return 'A pessoa já abriu o app.';
   return null;

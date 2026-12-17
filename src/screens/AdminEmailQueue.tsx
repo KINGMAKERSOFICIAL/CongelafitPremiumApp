@@ -39,6 +39,8 @@ interface QueuePayload {
   };
   provider: 'smtp' | 'resend' | 'outbox';
   appBaseUrlSet: boolean;
+  /** Membros que pediram para não receber avisos nem lembretes. */
+  optedOut?: number;
   audiences: Array<{ id: string; label: string; count: number }>;
   types: Array<{ type: string; label: string }>;
   jobs: QueueJob[];
@@ -69,7 +71,12 @@ const TYPE_TEXT: Record<string, string> = {
 
 const fmt = (iso: string | null) =>
   iso
-    ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    ? new Date(iso).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
     : '—';
 
 /**
@@ -93,7 +100,9 @@ export function EmailQueuePanel() {
       setData(res);
       setLoadErr('');
       setForm((cur) => cur ?? res.settings);
-      setLimit((cur) => (cur === '90' && res.settings.dailyLimit !== 90 ? String(res.settings.dailyLimit) : cur));
+      setLimit((cur) =>
+        cur === '90' && res.settings.dailyLimit !== 90 ? String(res.settings.dailyLimit) : cur,
+      );
     } catch (e) {
       setLoadErr(e instanceof Error ? e.message : 'Não foi possível carregar a fila.');
     }
@@ -192,7 +201,9 @@ export function EmailQueuePanel() {
         method: 'POST',
         body: JSON.stringify(ids ? { ids } : { all: true }),
       });
-      toast(`${res.canceled} e-mail${res.canceled === 1 ? '' : 's'} cancelado${res.canceled === 1 ? '' : 's'}.`);
+      toast(
+        `${res.canceled} e-mail${res.canceled === 1 ? '' : 's'} cancelado${res.canceled === 1 ? '' : 's'}.`,
+      );
       await load();
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Não foi possível cancelar.');
@@ -207,10 +218,7 @@ export function EmailQueuePanel() {
       const res = await apiFetch<{
         busy: boolean;
         summary: { sent: number; failed: number; canceled: number; reason?: string } | null;
-      }>(
-        '/api/admin/email/queue/run',
-        { method: 'POST' },
-      );
+      }>('/api/admin/email/queue/run', { method: 'POST' });
       const s = res.summary;
       toast(
         res.busy
@@ -222,8 +230,8 @@ export function EmailQueuePanel() {
               : s?.reason === 'daily_limit'
                 ? 'O limite de hoje já foi atingido: o resto sai amanhã.'
                 : s && s.sent + s.failed + s.canceled > 0
-            ? `${s.sent} enviado(s), ${s.failed} com falha, ${s.canceled} cancelado(s) por mudança de situação.`
-            : 'Nada para enviar agora.',
+                  ? `${s.sent} enviado(s), ${s.failed} com falha, ${s.canceled} cancelado(s) por mudança de situação.`
+                  : 'Nada para enviar agora.',
       );
       await load();
     } catch (e) {
@@ -247,9 +255,12 @@ export function EmailQueuePanel() {
           type="button"
           className={`btn sm ${form.paused ? '' : 'ghost'}`}
           disabled={busy}
-          onClick={() => void saveSettings({ paused: !form.paused }, form.paused ? 'Fila retomada.' : 'Fila pausada.')}
+          onClick={() =>
+            void saveSettings({ paused: !form.paused }, form.paused ? 'Fila retomada.' : 'Fila pausada.')
+          }
         >
-          <Icon name={form.paused ? 'arrow' : 'close'} size={15} /> {form.paused ? 'Retomar fila' : 'Pausar fila'}
+          <Icon name={form.paused ? 'arrow' : 'close'} size={15} />{' '}
+          {form.paused ? 'Retomar fila' : 'Pausar fila'}
         </button>
       </div>
 
@@ -261,8 +272,8 @@ export function EmailQueuePanel() {
       )}
       {!data.appBaseUrlSet && (
         <p className="small">
-          Dica: defina o endereço público do app nas configurações para os links dos e-mails apontarem
-          sempre para ele.
+          Dica: defina o endereço público do app nas configurações para os links dos e-mails apontarem sempre
+          para ele.
         </p>
       )}
 
@@ -291,6 +302,9 @@ export function EmailQueuePanel() {
       </div>
       <p className="small" role="status">
         {stats.waiting ? WAITING_TEXT[stats.waiting] : 'Enviando aos poucos, dentro do limite e do horário.'}
+        {data.optedOut
+          ? ` ${data.optedOut} ${data.optedOut === 1 ? 'pessoa pediu' : 'pessoas pediram'} para não receber avisos e ficam fora da fila.`
+          : ''}
       </p>
 
       <div className="admin-two">
@@ -308,8 +322,8 @@ export function EmailQueuePanel() {
               onChange={(e) => setLimit(e.target.value)}
             />
             <small className="hint">
-              Padrão 90, para ficar abaixo dos 100 por dia do plano gratuito do Resend. O dia vai da meia-noite à
-              meia-noite, no horário de Brasília.
+              Padrão 90, para ficar abaixo dos 100 por dia do plano gratuito do Resend. O dia vai da
+              meia-noite à meia-noite, no horário de Brasília.
             </small>
           </div>
           <div className="field-grid">
@@ -333,10 +347,17 @@ export function EmailQueuePanel() {
             </div>
           </div>
           <label className="check-line">
-            <input type="checkbox" checked={form.spread} onChange={(e) => setForm({ ...form, spread: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={form.spread}
+              onChange={(e) => setForm({ ...form, spread: e.target.checked })}
+            />
             <span>
               <b>Espalhar os envios pelo horário</b>
-              <small>Em vez de mandar tudo de uma vez, distribui ao longo da janela (cerca de 1 e-mail a cada 8 minutos com o limite de 90).</small>
+              <small>
+                Em vez de mandar tudo de uma vez, distribui ao longo da janela (cerca de 1 e-mail a cada 8
+                minutos com o limite de 90).
+              </small>
             </span>
           </label>
           <label className="check-line">
@@ -348,8 +369,8 @@ export function EmailQueuePanel() {
             <span>
               <b>Lembretes automáticos de ativação (dia 1, 3 e 6)</b>
               <small>
-                Para quem comprou há 1, 3 ou 6 dias e ainda não abriu o app ou não montou a primeira semana. Quem
-                já montou não recebe. Desligado até você ligar.
+                Para quem comprou há 1, 3 ou 6 dias e ainda não abriu o app ou não montou a primeira semana.
+                Quem já montou não recebe. Desligado até você ligar.
               </small>
             </span>
           </label>
@@ -381,7 +402,9 @@ export function EmailQueuePanel() {
                 </option>
               ))}
             </select>
-            <small className="hint">O texto é o do modelo, que você edita no editor de e-mails logo abaixo.</small>
+            <small className="hint">
+              O texto é o do modelo, que você edita no editor de e-mails logo abaixo.
+            </small>
           </div>
           <div className="stack">
             <button
@@ -397,7 +420,12 @@ export function EmailQueuePanel() {
             </small>
           </div>
           <div className="queue-actions">
-            <button type="button" className="btn ghost sm" disabled={busy || stats.pending === 0} onClick={() => void runNow()}>
+            <button
+              type="button"
+              className="btn ghost sm"
+              disabled={busy || stats.pending === 0}
+              onClick={() => void runNow()}
+            >
               <Icon name="spark" size={15} /> Enviar agora (até 5)
             </button>
             <button
@@ -484,7 +512,9 @@ export function EmailQueuePanel() {
                     <td className="small">{j.to}</td>
                     <td className="small">{TYPE_TEXT[j.type] ?? j.type}</td>
                     <td>
-                      <span className={`pill ${STATUS_PILL[j.status].cls}`}>{STATUS_PILL[j.status].text}</span>
+                      <span className={`pill ${STATUS_PILL[j.status].cls}`}>
+                        {STATUS_PILL[j.status].text}
+                      </span>
                       {j.error && <div className="small">{j.error}</div>}
                     </td>
                   </tr>
