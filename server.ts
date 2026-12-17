@@ -18,7 +18,22 @@ import {
 } from './server/auth.ts';
 import { fetchKiwifyOAuthToken, fetchKiwifySalesPage, resolveKiwifyApiConfig } from './server/kiwifyApi.ts';
 import {
-  dispatchEmail,
+  MANUAL_TYPES,
+  QUEUE_AUDIENCES,
+  audienceMembers,
+  bumpSentToday,
+  cancelJobs,
+  enqueueActivation,
+  enqueueJobs,
+  pruneJobs,
+  queueStats,
+  resolveQueueSettings,
+  runQueue,
+  validateQueueSettingsInput,
+  type QueueAudience,
+} from './server/emailQueue.ts';
+import {
+  EMAIL_TEMPLATE_META,
   getAllEmailTemplatesState,
   isEmailTemplateType,
   renderPreviewForType,
@@ -26,6 +41,7 @@ import {
   sanitizeEmailHtml,
   sendCredentialsEmail,
   sendReactivatedEmail,
+  sendSimpleTemplateEmail,
   sendSuspendedEmail,
   sendTestEmail,
 } from './server/mailer.ts';
@@ -87,8 +103,17 @@ function resolveLoginUrl(settingsBaseUrl: string | undefined, fallbackOrigin?: s
   return isValidHttpUrl(normalized) ? normalized : 'https://www.congelafit.com.br';
 }
 
-function appendEmailLog(db: ReturnType<typeof loadDb>, log: Parameters<typeof dispatchEmail>[0] extends never ? never : import('./server/types.ts').EmailLog) {
+type EmailLogEntry = import('./server/types.ts').EmailLog;
+
+/** Só guarda o registro no histórico (a fila de disparos conta a cota por conta própria). */
+function pushEmailLog(db: ReturnType<typeof loadDb>, log: EmailLogEntry) {
   db.emailLogs = [log, ...db.emailLogs].slice(0, 150);
+}
+
+/** Guarda o registro e, se o e-mail saiu de verdade, desconta da cota diária da fila de disparos. */
+function appendEmailLog(db: ReturnType<typeof loadDb>, log: EmailLogEntry) {
+  pushEmailLog(db, log);
+  if (log.status === 'sent') bumpSentToday(db, new Date(log.sentAt));
 }
 
 async function provisionMemberAccess(opts: {
@@ -1687,6 +1712,163 @@ async function startServer() {
     db.affiliateProducts = db.affiliateProducts.filter((p) => p.id !== req.params.id);
     saveDb(db);
     res.json({ ok: true });
+  });
+
+  // ───────── Fila de disparos organizados de e-mail (Admin → E-mail) ─────────
+  let queueOrigin = '';
+  let queueBusy = false;
+
+  async function queueTick(manual = false) {
+    if (queueBusy) return null;
+    queueBusy = true;
+    try {
+      const db = loadDb();
+      const now = new Date();
+      const cfg = resolveEmailConfig(db.settings, secret);
+      const settings = resolveQueueSettings(db.settings.emailQueue);
+      const builtWeek = userDb.getBuiltWeekUserIds();
+      let changed = false;
+      if (settings.activationEnabled && !settings.paused && cfg.provider !== 'outbox') {
+        const r = enqueueActivation(db, { users: db.users, builtWeek, now });
+        changed = r.added > 0;
+      }
+      const before = db.emailQueue?.length ?? 0;
+      pruneJobs(db, now);
+      if (changed || (db.emailQueue?.length ?? 0) !== before) saveDb(db);
+      const loginUrl = resolveLoginUrl(db.settings.appBaseUrl, queueOrigin || undefined);
+      return await runQueue(db, {
+        now,
+        provider: cfg.provider,
+        builtWeek,
+        manual,
+        persist: () => saveDb(db),
+        onLog: (log) => pushEmailLog(db, log),
+        send: async (job, user) => {
+          const r = await sendSimpleTemplateEmail({
+            type: job.type,
+            settings: db.settings,
+            secret,
+            to: user.email,
+            name: user.name,
+            loginUrl,
+          });
+          return { status: r.status, error: r.error, log: r.log };
+        },
+      });
+    } finally {
+      queueBusy = false;
+    }
+  }
+
+  if (process.env.EMAIL_QUEUE_DISABLED !== 'true') {
+    setInterval(() => {
+      void queueTick().catch((err) => {
+        console.error('[fila de e-mails]', err instanceof Error ? err.message : err);
+      });
+    }, 60_000).unref();
+  }
+
+  app.get('/api/admin/email/queue', requireAdmin, (req, res) => {
+    const db = loadDb();
+    queueOrigin = detectHostedOrigins(req).publicOrigin;
+    const now = new Date();
+    const cfg = resolveEmailConfig(db.settings, secret);
+    const builtWeek = userDb.getBuiltWeekUserIds();
+    const jobs = [...(db.emailQueue ?? [])];
+    const waiting = jobs.filter((j) => j.status === 'pending').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const done = jobs
+      .filter((j) => j.status !== 'pending')
+      .sort((a, b) => (b.sentAt ?? b.createdAt).localeCompare(a.sentAt ?? a.createdAt));
+    res.json({
+      settings: resolveQueueSettings(db.settings.emailQueue),
+      stats: queueStats(db, cfg.provider, now),
+      provider: cfg.provider,
+      appBaseUrlSet: Boolean(db.settings.appBaseUrl),
+      audiences: QUEUE_AUDIENCES.map((a) => ({
+        ...a,
+        count: audienceMembers(db.users, a.id, builtWeek).length,
+      })),
+      types: MANUAL_TYPES.map((t) => ({ type: t, label: EMAIL_TEMPLATE_META[t].label })),
+      jobs: [...waiting.slice(0, 100), ...done.slice(0, 60)].map((j) => ({
+        id: j.id,
+        to: j.to,
+        name: j.name,
+        type: j.type,
+        campaign: j.campaign,
+        status: j.status,
+        attempts: j.attempts,
+        createdAt: j.createdAt,
+        sentAt: j.sentAt ?? null,
+        nextTryAt: j.nextTryAt ?? null,
+        error: j.error ?? null,
+      })),
+    });
+  });
+
+  app.put('/api/admin/email/queue/settings', requireAdmin, (req, res) => {
+    const db = loadDb();
+    const current = resolveQueueSettings(db.settings.emailQueue);
+    const result = validateQueueSettingsInput(
+      req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {},
+      current,
+    );
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    db.settings.emailQueue = result.settings;
+    db.settings.updatedAt = new Date().toISOString();
+    saveDb(db);
+    res.json({ ok: true, settings: result.settings });
+  });
+
+  app.post('/api/admin/email/queue/enqueue', requireAdmin, (req, res) => {
+    const type = req.body?.type;
+    const audience = req.body?.audience as QueueAudience;
+    if (typeof type !== 'string' || !(MANUAL_TYPES as readonly string[]).includes(type)) {
+      res.status(400).json({ error: 'Escolha o e-mail que será disparado.' });
+      return;
+    }
+    if (!QUEUE_AUDIENCES.some((a) => a.id === audience)) {
+      res.status(400).json({ error: 'Escolha quem vai receber.' });
+      return;
+    }
+    const db = loadDb();
+    queueOrigin = detectHostedOrigins(req).publicOrigin;
+    const users = audienceMembers(db.users, audience, userDb.getBuiltWeekUserIds());
+    const label = EMAIL_TEMPLATE_META[type as keyof typeof EMAIL_TEMPLATE_META].label;
+    const r = enqueueJobs(db, {
+      users,
+      type: type as (typeof MANUAL_TYPES)[number],
+      campaign: `Manual · ${label}`,
+      now: new Date(),
+    });
+    saveDb(db);
+    res.json({ ok: true, audienceSize: users.length, ...r });
+  });
+
+  app.post('/api/admin/email/queue/cancel', requireAdmin, (req, res) => {
+    const ids = Array.isArray(req.body?.ids)
+      ? (req.body.ids as unknown[]).filter((x): x is string => typeof x === 'string').slice(0, 1000)
+      : undefined;
+    if (req.body?.all !== true && !ids?.length) {
+      res.status(400).json({ error: 'Escolha o que cancelar.' });
+      return;
+    }
+    const db = loadDb();
+    const canceled = cancelJobs(db, { ids, all: req.body?.all === true });
+    saveDb(db);
+    res.json({ ok: true, canceled });
+  });
+
+  app.post('/api/admin/email/queue/run', requireAdmin, async (req, res) => {
+    queueOrigin = detectHostedOrigins(req).publicOrigin;
+    try {
+      const summary = await queueTick(true);
+      res.json({ ok: true, busy: summary === null, summary });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Falha ao processar a fila.' });
+    }
   });
 
   // ───────── Frontend Vite (dev) ou dist/ (produção) ─────────

@@ -434,6 +434,9 @@ export function createUserDatabase(dataDir: string, secret: string) {
     )
   `);
 
+  const selectBuiltWeekStmt = db.prepare(
+    "SELECT DISTINCT user_id FROM user_activity_events WHERE event_type = 'week_built'",
+  );
   const selectAllSummariesStmt = db.prepare(
     'SELECT user_id, summary_json, updated_at FROM user_app_state',
   );
@@ -585,6 +588,17 @@ export function createUserDatabase(dataDir: string, secret: string) {
         createdAt: r.created_at,
       })),
     };
+  }
+
+  /** Quem já montou a primeira semana: evento `week_built` ou planner com refeições na conta. */
+  function getBuiltWeekUserIds(): Set<string> {
+    const ids = new Set<string>();
+    for (const r of selectBuiltWeekStmt.all() as Array<{ user_id: string }>) ids.add(r.user_id);
+    const rows = selectAllSummariesStmt.all() as Array<{ user_id: string; summary_json: string }>;
+    for (const r of rows) {
+      if (parseSummaryJson(r.summary_json).plannedMealsCount > 0) ids.add(r.user_id);
+    }
+    return ids;
   }
 
   function getDetailedUserAnalytics(users: StoredUser[]): DetailedUserAnalyticsResult {
@@ -929,6 +943,7 @@ export function createUserDatabase(dataDir: string, secret: string) {
     recordSecurityEvent,
     getSecuritySummary,
     getDetailedUserAnalytics,
+    getBuiltWeekUserIds,
     getSingleUserActivityDetail,
     close,
   };

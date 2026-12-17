@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { CATEGORIES, RECIPES, SECTIONS, getCategory, getRecipe, search } from '../data';
 import { Icon } from '../components/Icon';
 import { PasswordInput } from '../components/PasswordInput';
+import { EmailQueuePanel } from './AdminEmailQueue';
 import { defaultImgUrl } from '../components/Photo';
 import { Sheet } from '../components/Sheet';
 import { apiFetch, readImageAsDataUrl } from '../lib/api';
@@ -263,6 +264,10 @@ const EMAIL_TYPE_LABEL: Record<string, string> = {
   reset: 'Nova senha',
   suspended: 'Aviso suspensão',
   test: 'Teste',
+  announcement: 'Aviso (disparo organizado)',
+  activation_day1: 'Ativação · dia 1',
+  activation_day3: 'Ativação · dia 3',
+  activation_day6: 'Ativação · dia 6',
 };
 
 export function Admin() {
@@ -2007,6 +2012,9 @@ function KiwifyTab({ onConfigChanged }: { onConfigChanged: () => Promise<void> }
           );
         })()}
       </div>
+
+      {/* BLOCO 3A: DISPARO ORGANIZADO (FILA COM LIMITE POR DIA) */}
+      <EmailQueuePanel />
 
       {/* BLOCO 3B: EDITOR E PRÉVIA DO HTML DOS E-MAILS */}
       <section ref={editorSectionRef} className="card pad-card stack">

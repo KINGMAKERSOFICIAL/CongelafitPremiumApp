@@ -3817,3 +3817,41 @@ body.cf-veil .veil {
   color: var(--muted);
   font-size: 14px;
 }
+
+/* ═════════ Admin: fila de disparos organizados ═════════ */
+.queue-stats {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+@media (min-width: 720px) {
+  .queue-stats {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.queue-stats > div {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--ice);
+}
+.queue-stats b {
+  font-size: 26px;
+  line-height: 1.1;
+}
+.queue-stats b small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.queue-stats span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.queue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
