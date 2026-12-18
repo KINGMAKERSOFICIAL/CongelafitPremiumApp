@@ -44,6 +44,8 @@ export interface Recipe {
   /** Dica curta da receita. */
   tip?: string;
   freeze?: RecipeFreeze;
+  /** Receita cadastrada pelo administrador (as do livro não têm esta marca). */
+  custom?: boolean;
 }
 
 export interface Category {
