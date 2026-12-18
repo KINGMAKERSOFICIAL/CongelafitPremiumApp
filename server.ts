@@ -75,7 +75,15 @@ import {
   saveUploadedImage,
   touchDailyMetric,
 } from './server/storage.ts';
-import type { AffiliateProduct, EmailProviderMode, MemberStatus, StoredUser } from './server/types.ts';
+import { buildCustomRecipe, nextCustomN, toCatalogRecipe } from './server/customRecipes.ts';
+import type {
+  AffiliateProduct,
+  Database,
+  EmailProviderMode,
+  MemberStatus,
+  StoredCustomRecipe,
+  StoredUser,
+} from './server/types.ts';
 import { ALLOWED_ACTIVITY_TYPES, getUserDb, type UserActivityType } from './server/userDb.ts';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -437,7 +445,22 @@ async function startServer() {
   const userDb = getUserDb(DATA_DIR, secret);
   const { attachUser, requireAuth, requireAdmin } = createAuthMiddleware(() => loadDb(), secret);
   const catalogJson = fs.readFileSync(path.resolve(process.cwd(), 'src/data/recipes.json'), 'utf8');
-  const catalogParsed = JSON.parse(catalogJson) as unknown;
+  const catalogParsed = JSON.parse(catalogJson) as { cats: { id: string }[]; recipes: { id: string }[] };
+  const bookCatIds = new Set(catalogParsed.cats.map((c) => c.id));
+  const bookRecipeIds = new Set(catalogParsed.recipes.map((r) => r.id));
+
+  /** Catálogo do livro + as marmitas visíveis cadastradas no Admin (com a foto, se tiver). */
+  const catalogWithCustom = () => {
+    const db = loadDb();
+    const extra = (db.customRecipes ?? [])
+      .filter((r) => !r.hidden)
+      .map((r) => toCatalogRecipe(r, Boolean(db.recipeImages[r.id])));
+    return extra.length ? { ...catalogParsed, recipes: [...catalogParsed.recipes, ...extra] } : catalogParsed;
+  };
+  const customView = (r: StoredCustomRecipe, db: Database) => ({
+    ...r,
+    imageUrl: db.recipeImages[r.id]?.url ?? '',
+  });
 
   const app = express();
   app.disable('x-powered-by');
@@ -849,7 +872,7 @@ async function startServer() {
 
   // ───────── Dados protegidos para membros logados ─────────
   app.get('/api/catalog', catalogLimiter, requireAuth, (_req, res) => {
-    res.json(catalogParsed);
+    res.json(catalogWithCustom());
   });
 
   app.get('/api/recipe-images', requireAuth, (_req, res) => {
@@ -1651,6 +1674,121 @@ async function startServer() {
       deleteUploadedFileIfLocal(prev.url);
     }
     delete db.recipeImages[id];
+    saveDb(db);
+    res.json({ ok: true });
+  });
+
+  // ───────── Marmitas cadastradas pelo administrador ─────────
+  /** Guarda (ou troca) a foto da marmita em `recipeImages`, na mesma chave do id da receita. */
+  const applyCustomPhoto = (db: Database, id: string, body: Record<string, unknown>): void => {
+    const prev = db.recipeImages[id];
+    const dataUrl = typeof body.imageDataUrl === 'string' ? body.imageDataUrl : '';
+    const link = cleanText(body.imageUrl, 1000);
+    let next: { url: string; mode: 'link' | 'upload' } | null = null;
+    if (dataUrl.startsWith('data:image/')) {
+      next = { url: saveUploadedImage(`marmita-${id}`, dataUrl), mode: 'upload' };
+    } else if (link) {
+      if (!isValidHttpUrl(link))
+        throw new Error('Link da foto inválido. Use um endereço que comece com https://');
+      next = { url: link, mode: 'link' };
+    } else if (body.removeImage === true) {
+      if (prev?.mode === 'upload') deleteUploadedFileIfLocal(prev.url);
+      delete db.recipeImages[id];
+      return;
+    }
+    if (!next) return;
+    if (prev?.mode === 'upload' && prev.url !== next.url) deleteUploadedFileIfLocal(prev.url);
+    db.recipeImages[id] = { ...next, updatedAt: new Date().toISOString() };
+  };
+
+  app.get('/api/admin/custom-recipes', requireAdmin, (_req, res) => {
+    const db = loadDb();
+    res.json({ recipes: (db.customRecipes ?? []).map((r) => customView(r, db)) });
+  });
+
+  app.post('/api/admin/custom-recipes', requireAdmin, (req, res) => {
+    const db = loadDb();
+    const list = db.customRecipes ?? [];
+    const built = buildCustomRecipe(req.body, {
+      catIds: bookCatIds,
+      takenIds: new Set([...bookRecipeIds, ...list.map((r) => r.id)]),
+      nextN: nextCustomN(list),
+    });
+    if (!built.ok) {
+      res.status(400).json({ error: built.error });
+      return;
+    }
+    try {
+      applyCustomPhoto(db, built.recipe.id, req.body ?? {});
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Não foi possível salvar a foto.' });
+      return;
+    }
+    db.customRecipes = [built.recipe, ...list];
+    saveDb(db);
+    res.status(201).json({ recipe: customView(built.recipe, db) });
+  });
+
+  app.put('/api/admin/custom-recipes/:id', requireAdmin, (req, res) => {
+    const db = loadDb();
+    const list = db.customRecipes ?? [];
+    const existing = list.find((r) => r.id === req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'Marmita não encontrada.' });
+      return;
+    }
+    const built = buildCustomRecipe(req.body, {
+      catIds: bookCatIds,
+      takenIds: new Set(),
+      nextN: existing.n,
+      existing,
+    });
+    if (!built.ok) {
+      res.status(400).json({ error: built.error });
+      return;
+    }
+    try {
+      applyCustomPhoto(db, existing.id, req.body ?? {});
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : 'Não foi possível salvar a foto.' });
+      return;
+    }
+    db.customRecipes = list.map((r) => (r.id === existing.id ? built.recipe : r));
+    saveDb(db);
+    res.json({ recipe: customView(built.recipe, db) });
+  });
+
+  /** Mostrar ou ocultar para os membros, sem apagar. */
+  app.patch('/api/admin/custom-recipes/:id', requireAdmin, (req, res) => {
+    const db = loadDb();
+    const item = (db.customRecipes ?? []).find((r) => r.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Marmita não encontrada.' });
+      return;
+    }
+    if (typeof req.body?.hidden !== 'boolean') {
+      res.status(400).json({ error: 'Informe se a marmita fica oculta.' });
+      return;
+    }
+    if (req.body.hidden) item.hidden = true;
+    else delete item.hidden;
+    item.updatedAt = new Date().toISOString();
+    saveDb(db);
+    res.json({ recipe: customView(item, db) });
+  });
+
+  app.delete('/api/admin/custom-recipes/:id', requireAdmin, (req, res) => {
+    const db = loadDb();
+    const list = db.customRecipes ?? [];
+    const item = list.find((r) => r.id === req.params.id);
+    if (!item) {
+      res.status(404).json({ error: 'Marmita não encontrada.' });
+      return;
+    }
+    const photo = db.recipeImages[item.id];
+    if (photo?.mode === 'upload') deleteUploadedFileIfLocal(photo.url);
+    delete db.recipeImages[item.id];
+    db.customRecipes = list.filter((r) => r.id !== item.id);
     saveDb(db);
     res.json({ ok: true });
   });

@@ -4513,3 +4513,49 @@ body.cf-veil .veil {
     white-space: nowrap;
   }
 }
+
+/* admin: novas marmitas */
+.mm-grid3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+@media (max-width: 560px) {
+  .mm-grid3 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mm-grid3 .field:last-child {
+    grid-column: 1 / -1;
+  }
+}
+.hint.mm-ok {
+  color: var(--green-deep);
+  font-weight: 600;
+}
+.mm-photo-prev {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.mm-photo-prev .preview-thumb {
+  width: 180px;
+  height: 117px;
+}
+.mm-nophoto {
+  display: inline-block;
+  border: 1px dashed var(--line);
+  background: var(--ice2);
+}
+.mm-freeze {
+  gap: 12px;
+  padding: 12px 14px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.mm-freeze legend {
+  padding: 0 6px;
+}
+.pill.mm-deckpill {
+  margin-left: 6px;
+  background: var(--ice2);
+  color: var(--green-deep);
+}

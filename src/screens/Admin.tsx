@@ -4,6 +4,7 @@ import { CATEGORIES, RECIPES, SECTIONS, getCategory, getRecipe, search } from '.
 import { Icon } from '../components/Icon';
 import { PasswordInput } from '../components/PasswordInput';
 import { AiPanel } from './AdminAi';
+import { MarmitasPanel } from './AdminMarmitas';
 import { EmailQueuePanel } from './AdminEmailQueue';
 import { defaultImgUrl } from '../components/Photo';
 import { Sheet } from '../components/Sheet';
@@ -12,7 +13,7 @@ import { useAuth } from '../lib/auth';
 import { updateRecipeImageOverride, useRecipeImageOverrides } from '../lib/recipeImages';
 import { toast } from '../lib/toast';
 
-type AdminTab = 'analytics' | 'kiwify' | 'images' | 'products' | 'ia';
+type AdminTab = 'analytics' | 'kiwify' | 'images' | 'marmitas' | 'products' | 'ia';
 
 interface UserInsightItem {
   id: string;
@@ -279,7 +280,11 @@ export function Admin() {
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab');
   const tab: AdminTab =
-    rawTab === 'kiwify' || rawTab === 'images' || rawTab === 'products' || rawTab === 'ia'
+    rawTab === 'kiwify' ||
+    rawTab === 'images' ||
+    rawTab === 'marmitas' ||
+    rawTab === 'products' ||
+    rawTab === 'ia'
       ? rawTab
       : 'analytics';
 
@@ -312,8 +317,8 @@ export function Admin() {
         <p className="eyebrow">Administração</p>
         <h1>Painel de Controle</h1>
         <p>
-          Gerencie análises, webhook da Kiwify, imagens das receitas, links de produtos afiliados e a
-          inteligência artificial do app.
+          Gerencie análises, webhook da Kiwify, imagens das receitas, novas marmitas, links de produtos
+          afiliados e a inteligência artificial do app.
         </p>
       </header>
 
@@ -348,6 +353,15 @@ export function Admin() {
         <button
           type="button"
           role="tab"
+          aria-selected={tab === 'marmitas'}
+          className={`tab ${tab === 'marmitas' ? 'on' : ''}`}
+          onClick={() => setTab('marmitas')}
+        >
+          <Icon name="plus" size={16} /> Novas marmitas
+        </button>
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === 'products'}
           className={`tab ${tab === 'products' ? 'on' : ''}`}
           onClick={() => setTab('products')}
@@ -368,6 +382,7 @@ export function Admin() {
       {tab === 'analytics' && <AnalyticsTab />}
       {tab === 'kiwify' && <KiwifyTab onConfigChanged={refreshAuth} />}
       {tab === 'images' && <RecipeImagesTab />}
+      {tab === 'marmitas' && <MarmitasPanel />}
       {tab === 'products' && <ProductsTab />}
       {tab === 'ia' && <AiPanel />}
     </div>

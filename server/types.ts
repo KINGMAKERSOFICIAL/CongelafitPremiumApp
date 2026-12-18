@@ -1,3 +1,5 @@
+import type { Recipe } from '../src/types.ts';
+
 export type UserRole = 'admin' | 'member';
 export type MemberStatus = 'active' | 'pending' | 'suspended' | 'refunded' | 'canceled';
 
@@ -25,6 +27,15 @@ export interface StoredUser {
   emailOptOutAt?: string;
   loginCount: number;
   lastLoginAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Marmita cadastrada pelo administrador. A foto fica em `recipeImages` (mesma chave: o id da receita). */
+export interface StoredCustomRecipe extends Recipe {
+  custom: true;
+  /** Oculta para os membros (continua guardada). */
+  hidden?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -176,6 +187,8 @@ export interface Database {
   settings: AppSettings;
   recipeImages: Record<string, RecipeImageOverride>;
   affiliateProducts: AffiliateProduct[];
+  /** Marmitas cadastradas no Admin (opcional: bancos antigos não têm). */
+  customRecipes?: StoredCustomRecipe[];
   webhookLogs: WebhookLog[];
   emailLogs: EmailLog[];
   /** Fila de disparos organizados (opcional: bancos antigos não têm). */
